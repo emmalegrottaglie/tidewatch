@@ -342,9 +342,9 @@ async function readSubreddit(name, { signal, onProgress }) {
       excludeFromPerformance: p.author === 'AutoModerator',
     });
   }
+  const notes = [];
   if (postsRes.failedPages) notes.push(`The archive was too busy to answer ${postsRes.failedPages} request${postsRes.failedPages === 1 ? '' : 's'} for posts, so some stretches of time are missing. Reading it again later may fill them in.`);
   const covered = (list) => list.reduce((s, [a, b]) => s + (b - a), 0);
-  const notes = [];
   let activity;
   if (sampled) {
     notes.push(`r/${sub} posts too often to read four weeks in full, so these results come from ${postsRes.intervals.length} short samples taken every two hours across four weeks (${posts.length.toLocaleString()} posts).`);
