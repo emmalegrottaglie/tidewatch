@@ -337,6 +337,30 @@ for evaluation are published with the site under `data/reddit/`.
 5. Report a tail measure (chance of a top-10% post) next to the average rank, for users who want a
    chance at a hit rather than a typical result.
 
+## 9. How the method got here
+
+The method changed twice on 30 November 2026, each time because a check turned up a flaw. The steps
+are recorded here so that the earlier published figures can be read correctly.
+
+1. **Fixed consistency threshold, plain ranks.** Performance counted when split-half reliability
+   exceeded a fixed 0.25, chosen from shuffled data in large samples. The backtest scored test posts
+   by plain percentile rank and reported that posts in the recommended hours beat 54% of other test
+   posts on 12 subreddits (4.7 times the noise level).
+2. **Permutation noise bar.** Re-checking the threshold showed that in small subreddits shuffled data
+   reached 0.4 to 0.5 one time in twenty, so r/tspee and r/transandchubby were credited with patterns
+   that were within chance. The fixed threshold was replaced by the per-sample permutation bar in
+   3.3. The plain-rank backtest was unchanged within noise (0.539 against 0.541).
+3. **Same-poster comparison.** Tidewatch and Postpone disagreed on r/SmallDickGirls. Looking at who
+   posted when showed that 47 people made all of that subreddit's posts over 90 days, that the ten
+   most active made 66% of them, and that the strong, consistent "best hours" (and Postpone's
+   weekend-night hours) were when particular regulars habitually post. The same pattern held across
+   the creator subreddits (section 3.1). Ranks are now measured against each poster's usual result,
+   and the backtest asks whether the same poster does better in the recommended hours (section 4).
+   Measured that way the 54% figure was largely the regulars' habits; the honest figure for creator
+   subreddits is that posts in the recommended hours beat their poster's usual result 52.8% of the
+   time against 49.2% for random hours. Two further candidates were tested and rejected at this step:
+   hours with the fewest competing posts and comments per competing post (section 3.4).
+
 ## References
 
 Each source below was opened and the content cited from it was checked against the original. For

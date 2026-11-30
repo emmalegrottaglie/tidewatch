@@ -187,7 +187,7 @@ The description of Tidewatch below follows the current code in `site/js/analysis
 
 - **Agreement:** Lakkaraju et al. (A2), Olson (A3), Woolf (A14) and chanind (A15) all state or show that busier times bring both more readers and more competing posts. When success is measured as a per-post rate (Olson, chanind), quieter periods (weekends, off-peak) do at least as well as peak periods. Lakkaraju et al. found peak popularity away from peak activity.
 - **Disagreement:** Szabo and Huberman (A12) and Spasojevic et al. (A13) point the other way for early engagement: quiet periods mean slower early votes or fewer reactions. Woolf (A14) found no timing correlation at all, and Rogoz et al. (A10) found no hour effect. The disagreement is partly about metrics: raw counts versus per-post rates, top-tail shares versus averages, and platform.
-- **Bearing on Tidewatch:** Tidewatch's performance grid is a per-post rate (mean percentile rank per slot), so it already accounts for competition in the way Olson and chanind do. The audience-activity term does not, and on the evidence above it should be presented as a heuristic rather than as a predictor of per-post success.
+- **Bearing on Tidewatch:** Tidewatch's performance grid is a per-post rate (mean percentile rank per slot), so it already accounts for competition in the way Olson and chanind do. The audience-activity term does not, and on the evidence above it should be presented as a heuristic rather than as a predictor of per-post success. (Later note: Tidewatch's own same-poster backtest found that in creator subreddits the audience term is what gave posters a better result; see methodology paper sections 3.4 and 4.)
 
 ## B. Methods
 
@@ -225,18 +225,18 @@ The description of Tidewatch below follows the current code in `site/js/analysis
 
 ### B5. Time-based (out-of-time) holdout evaluation
 
-- **Tidewatch:** `scripts/backtest-best-times.mjs` builds the grid on earlier posts and tests whether its top 18 hours pick later posts that beat others more than chance. It already uses three rolling origins (the oldest 60%, 70% and 80% of each snapshot's time window train, the rest tests). The reported result is about 54% against 50%, roughly 4.5 times the noise.
+- **Tidewatch:** `scripts/backtest-best-times.mjs` builds the grid on earlier posts and tests whether its top 18 hours pick later posts that beat others more than chance. It already uses three rolling origins (the oldest 60%, 70% and 80% of each snapshot's time window train, the rest tests). At the time of this review it reported about 54% against 50% on plain ranks. That figure was later found to be inflated by regular posters who post at fixed hours; the backtest now scores test posts against their own author's usual result (methodology paper, sections 4 and 9).
 - **Hyndman and Athanasopoulos**, *Forecasting: Principles and Practice*, 3rd ed., OTexts. Read at https://otexts.com/fpp3/accuracy.html (section 5.8) and https://otexts.com/fpp3/tscv.html (section 5.10).
   - Section 5.8: accuracy has to be judged on test data not used to fit the model. Residual size is not a reliable guide to true forecast error, and over-fitting is as harmful as missing a real pattern.
   - Section 5.10: in time series cross-validation each test observation is predicted from earlier data only: "Thus, no future observations can be used in constructing the forecast." The book calls this evaluation on a rolling forecasting origin.
-- **Fit with Tidewatch:** The backtest follows the out-of-time principle, with three origins inside each snapshot. Origins spread over months would show whether the 54% holds across seasons. Tashman (2000), the standard review of rolling-origin designs, could not be opened (section D).
+- **Fit with Tidewatch:** The backtest follows the out-of-time principle, with three origins inside each snapshot. Origins spread over months would show whether the result holds across seasons. Tashman (2000), the standard review of rolling-origin designs, could not be opened (section D).
 
 ### B6. Selection from 168 slots: multiple comparisons and regression to the mean
 
 - **Issue:** Picking the top 18 of 168 noisy slot estimates selects partly on noise. Those slots' in-sample scores will overstate how they do next time.
 - **Barnett, van der Pols and Dobson (2005)**, "Regression to the mean: what it is and how to deal with it", *International Journal of Epidemiology* 34(1):215–220. Read at https://academic.oup.com/ije/article/34/1/215/638499. Regression to the mean "becomes more noticeable with increasing measurement error". It is strongest when follow-up is limited to a subgroup selected on an extreme baseline value. Design and analysis methods can reduce it (Abstract).
 - **Gelman, Hill and Yajima (2012)** (B2): partial pooling makes comparisons appropriately more conservative. In their simulation, shrinkage cut the share of statistically significant comparisons from 7% (classical) to 0.5%, with better sign accuracy (section 4).
-- **Fit with Tidewatch:** Slot-level shrinkage (B2) and the out-of-time backtest (B5) are the two standard responses, and Tidewatch uses both. The 54% out-of-sample figure is the honest effect size. Displayed in-sample slot scores (for example 65%) will tend to overstate future performance, and the methodology should say so.
+- **Fit with Tidewatch:** Slot-level shrinkage (B2) and the out-of-time backtest (B5) are the two standard responses, and Tidewatch uses both. The out-of-sample figure is the honest effect size (since revised to a same-poster measure; see methodology paper section 9). Displayed in-sample slot scores (for example 65%) will tend to overstate future performance, and the methodology should say so.
 
 ## C. Commercial tools as contrast
 
@@ -292,6 +292,6 @@ These were found but could not be read in primary form. They are not used as evi
 3. **Mean rank or tail share?** Timing may change the spread of outcomes as well as the average (A11). Tidewatch optimises mean percentile rank, while Olson and Reddit Timer look at the top tail. It is unclear which matches what users want, a typical result or a chance at a hit.
 4. **Should shrinkage be estimated?** Replacing the fixed 8 and 3 pseudo-posts with weights estimated from the between-slot variance (B2) would make the method empirical Bayes in the strict sense and might adapt better to large and small subreddits.
 5. **More splits.** Moving from 3 fixed halvings to many random day-level halvings (B3) would reduce noise in the reliability index at little cost.
-6. **Longer rolling-origin backtest.** Cut-off dates spread over months (B5) would show whether the 54% figure is stable over time and across seasons (for example, weekday patterns around holidays).
+6. **Longer rolling-origin backtest.** Cut-off dates spread over months (B5) would show whether the backtest result is stable over time and across seasons (for example, weekday patterns around holidays).
 7. **NSFW and niche communities.** No evidence was found either way. Small communities are where pooling and the reliability gate matter most, so a per-size breakdown of the backtest would add evidence that does not exist yet.
 8. **Primary source for Reddit's current ranking.** Since 2017 the ranking code has not been public. Any claim in the paper about how today's feeds weigh recency should cite a Reddit primary source (D).

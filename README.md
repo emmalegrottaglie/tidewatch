@@ -82,7 +82,10 @@ subreddits no hour does reliably better for the same poster and the score follow
 Counting where the top 10% of posts were created (the method tools like Reddit Timer describe)
 does slightly worse than random for the same poster: it points at the hours popular regulars post
 in. The same comparison on plain ranks, which habitual posters inflate, is also printed. Across all
-43 subreddits, including general ones, the same-poster edge is smaller and within noise. The
+43 subreddits, including general ones, the same-poster edge is smaller and within noise. An
+earlier version of this section reported that posts in the best hours beat 54% of other posts; that
+measure counted regulars' habits as hour effects, and section 9 of the
+[methodology paper](docs/methodology.md) records how the method and the figure were revised. The
 takeaway for users: posting when the most people are online gives a modest but real edge, the
 hour matters far more than the day, and what is posted matters more than when.
 
