@@ -199,15 +199,31 @@ test('reliability is high when the same hours win on different days and low for 
 });
 
 test("withinAuthor measures each post against its author's usual rank", () => {
-  // a: 0.9 and 0.7 (mean 0.8, shrunk by 2 pseudo-posts at 0.5 to 0.65); b: one post; null: untouched.
+  // Each post is compared with the author's other posts, shrunk toward 0.5 by 2 pseudo-posts:
+  // for a's 0.9 that is (0.7 + 1) / 3; an author's only post is compared with 0.5; null: untouched.
   const out = withinAuthor([0.9, 0.7, 0.2, 0.4], ['a', 'a', 'b', null]);
-  assert.ok(Math.abs(out[0] - (0.9 - 0.65 + 0.5)) < 1e-9);
-  assert.ok(Math.abs(out[1] - (0.7 - 0.65 + 0.5)) < 1e-9);
-  assert.ok(Math.abs(out[2] - (0.2 - 0.4 + 0.5)) < 1e-9); // (0.2 + 1) / 3 = 0.4
+  assert.ok(Math.abs(out[0] - (0.9 - 1.7 / 3 + 0.5)) < 1e-9);
+  assert.ok(Math.abs(out[1] - (0.7 - 1.9 / 3 + 0.5)) < 1e-9);
+  assert.ok(Math.abs(out[2] - 0.2) < 1e-9);
   assert.equal(out[3], 0.4);
-  // One account's own posts: every rank shifts by the same amount, so the hour pattern is kept.
-  const one = withinAuthor([0.1, 0.5, 0.9], ['me', 'me', 'me']);
-  assert.ok(Math.abs((one[2] - one[0]) - 0.8) < 1e-9);
+});
+
+test('one account\'s own posts are scored on plain ranks', () => {
+  const posts = [];
+  for (let day = 0; day < 14; day++) for (let hour = 0; hour < 24; hour += 4) posts.push(post(at(day, hour), hour * 3 + day, { author: 'me' }));
+  const opts = { timeZone: 'UTC', metric: 'likes', permutations: 0 };
+  assert.deepEqual(scoreSlots(posts, opts).score, scoreSlots(posts, { ...opts, byAuthor: false }).score);
+});
+
+test('the consistency check does not depend on the viewer\'s time zone', () => {
+  let seed = 3;
+  const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const posts = [];
+  for (let day = 0; day < 21; day++) for (let hour = 0; hour < 24; hour += 2) posts.push(post(at(day, hour), Math.round((hour >= 18 ? 40 : 10) * (0.5 + random())), { author: `u${(day * 12 + hour) % 30}` }));
+  const opts = { metric: 'likes', permutations: 0 };
+  const utc = scoreSlots(posts, { ...opts, timeZone: 'UTC' }).reliability;
+  // Tokyo has no daylight saving, so its grid is the UTC grid shifted by 9 hours.
+  assert.ok(Math.abs(scoreSlots(posts, { ...opts, timeZone: 'Asia/Tokyo' }).reliability - utc) < 1e-9);
 });
 
 test("a regular's posting habit is not mistaken for a good hour, but a real hour effect still is", () => {
@@ -232,6 +248,12 @@ test("a regular's posting habit is not mistaken for a good hour, but a real hour
   assert.ok(trustOf(scoreSlots(habit, { ...opts, byAuthor: false })) > 0.3, 'raw ranks credit the habit');
   assert.equal(trustOf(scoreSlots(habit, opts)), 0, 'within-author ranks do not');
   assert.ok(trustOf(scoreSlots(real, opts)) > 0.3, 'a real hour effect survives');
+  // Everyone posts once and evening posters happen to be stronger: no one shows the hour helped them.
+  const oneOff = [];
+  for (let week = 0; week < 4; week++) for (let day = 0; day < 7; day++) for (let hour = 0; hour < 24; hour += 3) {
+    oneOff.push(post(at(day, hour, week), Math.round((hour >= 18 ? 60 : 10) * (0.5 + random())), { author: `o${week}-${day}-${hour}` }));
+  }
+  assert.equal(trustOf(scoreSlots(oneOff, opts)), 0, 'one-off posters prove nothing about the hour');
 });
 
 test('the permutation test sets a noise bar, so only a pattern above chance earns trust', () => {

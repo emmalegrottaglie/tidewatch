@@ -47,18 +47,21 @@ the audience is active with how well posts published at each hour did.
 1. Posts younger than 24 hours (48 on Reddit) are excluded; they are still collecting interactions.
 2. Each post gets its percentile rank among all posts read (the share of posts it beat, ties split),
    which is graded but bounded and indifferent to how skewed the platform's numbers are. In a
-   community the rank is then measured against its author's usual rank (`withinAuthor`), so an
+   community the rank is then measured against its author's usual rank on their other posts
+   (`withinAuthor`), so an
    hour isn't credited because a popular regular habitually posts then. In many creator
    subreddits ten regulars make 40-66% of the posts, and without this step their habits looked
-   like strong, consistent hour effects. A single account's posts all share one author, so its
-   ranks are unchanged.
+   like strong, consistent hour effects. A single account's posts all share one author, so this
+   step is skipped there.
 3. Ranks and counts are summed for each of the 168 hours of the week, in the chosen time zone,
    smoothed with neighbouring hours, and pooled toward the same hour on the other days (eight
    imaginary posts at the hour-of-day average, which is itself shrunk toward 50%).
-4. A consistency check splits the posts into two halves by calendar day (three different splits),
-   scores each half and correlates them. The same check is run 19 times on the posts with their
-   scores shuffled between hours, and the highest of those scores is the noise bar for this sample
-   (never below 0.25): small samples can look consistent by chance, so they need a higher bar.
+4. A consistency check splits the posts into two halves by day (three different splits; each day
+   starts at the hour, in UTC, when the community posts least, so the check doesn't depend on the
+   viewer's time zone), scores each half and correlates them. The same check is run 99 times with
+   each poster's results shuffled among that poster's own posts, so who posts when stays fixed and
+   only "did the hour help the same person" is removed. The 95th percentile of those runs is the
+   noise bar for this sample (never below 0.25), a one-sided 5% permutation test.
 5. The best-time score mixes rescaled audience activity (comments or posts per hour, only where it
    describes the community rather than one account's posting habit) with rescaled performance.
    Performance gets up to 60% of the weight, in proportion to how far the consistency check is

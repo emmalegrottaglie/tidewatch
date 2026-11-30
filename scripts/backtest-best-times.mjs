@@ -1,6 +1,6 @@
 // Checks whether Tidewatch's best hours hold up on posts it hasn't seen.
 //
-//   node scripts/backtest-best-times.mjs <reddit-snapshot-dir> [--metric upvotes] [--top 18] [--tz Europe/Madrid] [--subs a,b,c]
+//   node scripts/backtest-best-times.mjs <reddit-snapshot-dir> [--metric upvotes] [--top 18] [--tz Europe/Madrid] [--subs a,b,c] [--shrink 2]
 //
 // For each saved subreddit snapshot (data/reddit/*.json as published with the site, or
 // data/public/reddit from the pipeline), the posts are split by time three ways: the oldest 60%,
@@ -21,7 +21,7 @@
 
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { scoreSlots, bestTimes, activityRate, percentileRanks, slotOf, smoothRing, metricValue, collapseGrid, withinAuthor } from '../site/js/analysis.js';
+import { scoreSlots, bestTimes, activityRate, percentileRanks, slotOf, smoothRing, metricValue, collapseGrid } from '../site/js/analysis.js';
 import { argValue, isMain } from './util.mjs';
 
 const SETTLE_MS = 48 * 3600_000;
@@ -34,10 +34,10 @@ const minMax = (v) => {
 const authorOf = (p) => (p.author && p.author !== '[deleted]' ? p.author : null);
 
 /** The methods compared, each trained on one set of posts and audience activity. */
-export function methods(train, activity, { timeZone, metric }) {
+export function methods(train, activity, { timeZone, metric, shrink = 2 }) {
   const byHour = collapseGrid(activity.rate, 'hour');
   const audience = activity.rate.map((r, s) => (r !== null ? r : byHour[s % 24] ?? 0));
-  const grid = scoreSlots(train, { timeZone, metric });
+  const grid = scoreSlots(train, { timeZone, metric, shrink });
   const rawGrid = scoreSlots(train, { timeZone, metric, byAuthor: false });
   const values = train.map((p) => metricValue(p, metric));
   const threshold = [...values].sort((a, b) => b - a)[Math.floor(values.length * 0.1)];
@@ -55,7 +55,7 @@ export function methods(train, activity, { timeZone, metric }) {
 let seed = 7;
 const random = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
 
-export async function backtest(dir, { metric = 'upvotes', top = 18, timeZone = 'Europe/Madrid', subs = null } = {}) {
+export async function backtest(dir, { metric = 'upvotes', top = 18, timeZone = 'Europe/Madrid', subs = null, shrink = 2 } = {}) {
   const wanted = subs ? new Set(subs.map((s) => s.toLowerCase())) : null;
   const files = (await readdir(dir)).filter((f) => f.endsWith('.json') && f !== 'index.json' && (!wanted || wanted.has(f.slice(0, -5).toLowerCase())));
   const cases = []; // { sub, results: { method: { samePoster, beatOwn, anyPost } }, random: [same] }
@@ -74,9 +74,10 @@ export async function backtest(dir, { metric = 'upvotes', top = 18, timeZone = '
         timeZone);
       const ranks = percentileRanks(test.map((p) => metricValue(p, metric)));
       const authors = test.map(authorOf);
-      const perAuthor = {};
-      authors.forEach((a) => { if (a) perAuthor[a] = (perAuthor[a] || 0) + 1; });
-      const own = withinAuthor(ranks, authors, 0);
+      // Each test post against its author's average rank over all their test posts (itself included).
+      const perAuthor = {}, rankSum = {};
+      authors.forEach((a, i) => { if (a) { perAuthor[a] = (perAuthor[a] || 0) + 1; rankSum[a] = (rankSum[a] || 0) + ranks[i]; } });
+      const own = ranks.map((r, i) => (authors[i] ? r - rankSum[authors[i]] / perAuthor[authors[i]] + 0.5 : r));
       const repeat = authors.map((a) => Boolean(a) && perAuthor[a] >= 2);
       const slots = test.map((p) => slotOf(p.createdAt, timeZone));
       const score = (chosen) => {
@@ -89,7 +90,7 @@ export async function backtest(dir, { metric = 'upvotes', top = 18, timeZone = '
         return { samePoster: nSame ? same / nSame : 0.5, beatOwn: nSame ? beat / nSame : 0.5, anyPost: nAny ? any / nAny : 0.5 };
       };
       const results = {};
-      for (const [name, scores] of Object.entries(methods(train, activity, { timeZone, metric }))) {
+      for (const [name, scores] of Object.entries(methods(train, activity, { timeZone, metric, shrink }))) {
         const best = scores.map((v, s) => [v ?? -1, s]).sort((a, b) => b[0] - a[0]).slice(0, top).map(([, s]) => s);
         results[name] = score(new Set(best));
       }
@@ -147,11 +148,11 @@ const LABELS = { samePoster: 'Same poster (rank vs own usual, 0.5 = no change)',
 
 if (isMain(import.meta.url)) {
   const dir = process.argv[2];
-  if (!dir) { console.error('usage: node scripts/backtest-best-times.mjs <reddit-snapshot-dir> [--metric upvotes] [--top 18] [--tz Europe/Madrid] [--subs a,b,c]'); process.exit(2); }
+  if (!dir) { console.error('usage: node scripts/backtest-best-times.mjs <reddit-snapshot-dir> [--metric upvotes] [--top 18] [--tz Europe/Madrid] [--subs a,b,c] [--shrink 2]'); process.exit(2); }
   const subsArg = argValue('--subs', '');
-  const opts = { metric: argValue('--metric', 'upvotes'), top: Number(argValue('--top', 18)), timeZone: argValue('--tz', 'Europe/Madrid'), subs: subsArg ? subsArg.split(',') : null };
+  const opts = { metric: argValue('--metric', 'upvotes'), top: Number(argValue('--top', 18)), timeZone: argValue('--tz', 'Europe/Madrid'), subs: subsArg ? subsArg.split(',') : null, shrink: Number(argValue('--shrink', 2)) };
   const s = summarize(await backtest(dir, opts));
-  console.log(`${s.subreddits} subreddits, ${s.cases} train/test splits, ${opts.metric}, best ${opts.top} hours of the week.`);
+  console.log(`${s.subreddits} subreddits, ${s.cases} train/test splits, ${opts.metric}, best ${opts.top} hours of the week, author shrink ${opts.shrink}.`);
   for (const [key, m] of Object.entries(s.measures)) {
     console.log(`\n${LABELS[key]}: random hours ${m.random.mean.toFixed(3)} (noise level ${m.random.sd.toFixed(4)})`);
     for (const x of m.methods) {

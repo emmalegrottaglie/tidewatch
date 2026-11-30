@@ -92,13 +92,16 @@ Plain averages made 22h look strong and 13h look weak, and the split-half check 
 because the same regulars post at the same hours on every day.
 
 In a community, each post's rank is therefore measured against its author's usual rank:
-`rank − (author's average rank, shrunk toward 0.5 by 2 imaginary posts) + 0.5`. This is a
+`rank − (the author's average rank over their other posts, shrunk toward 0.5 by 2 imaginary posts) + 0.5`. This is a
 within-person comparison: a post only counts in its hour's favour when it did better than its own
 poster usually does. Authors who always post at one hour contribute nothing either way, and authors
-who post at different hours show whether the hour made a difference. Shrinking the author average
-keeps an author with one or two posts from having their result cancelled out entirely. Posts with no
-known author keep their plain rank. On a single account (an imported export or one user's posts),
-every post shares one author whose average rank is 0.5, so the ranks are unchanged.
+who post at different hours show whether the hour made a difference. Leaving the post out of its own
+author's average keeps a post from pulling its own benchmark toward itself, and shrinking the average
+keeps an author with few posts from being judged against a noisy benchmark; an author's only post is
+compared with 0.5, so it keeps its plain rank. In a backtest of shrink strengths from 0.5 to 8
+imaginary posts the results did not differ beyond noise, so 2 was kept. Posts with no known author
+keep their plain rank. On a single account (an imported export or one user's posts), every post
+shares one author and the step is skipped.
 
 The question this answers is the one a user has: if I post at this hour instead of another, do I do
 better? It deliberately does not credit an hour for who already posts in it.
@@ -127,8 +130,12 @@ empirical-Bayes style; section 8 lists estimating the pooling strength as future
 
 ### 3.3 Is the pattern real? Split-half reliability against a permutation noise bar
 
-**Split-half reliability.** Posts are split into two halves by calendar day (day number modulo 4,
-three different pairings: days {0,1} against {2,3}, {0,2} against {1,3} and {0,3} against {1,2}).
+**Split-half reliability.** Posts are split into two halves by day (day number modulo 4, three
+different pairings: days {0,1} against {2,3}, {0,2} against {1,3} and {0,3} against {1,2}). Each day
+starts at the hour of day, in UTC, when the fewest posts go up, so that one evening's burst of posts
+is not cut in two, and so that the check gives the same answer whichever time zone the results are
+viewed in (apart from daylight-saving changes, which genuinely move posts by an hour on the local
+clock).
 Each half is scored separately with the full method above, and the two 168-hour grids are correlated.
 The average correlation is stepped up to the full sample with the Spearman-Brown formula,
 `2r / (1 + r)`, and floored at 0. A value near 1 means the halves agree on which hours win; near 0
@@ -145,25 +152,33 @@ noisy. The permutation test below is what controls the resulting risk of reading
 
 **Permutation noise bar.** How high can chance alone push this number? It depends on the sample, so a
 single fixed threshold lets noise through exactly where samples are small. Tidewatch runs a
-permutation test for each sample instead: the posts' ranks are shuffled between posts 19 times,
-keeping each post's time, and the whole reliability check, including smoothing and pooling, is
-repeated on each shuffle. The highest of the 19 shuffled values becomes that sample's noise bar,
-floored at 0.25. Seen as an exact permutation test [12], a real value above all 19 shuffles
-corresponds to a one-sided p-value of at most 1/20 = 0.05. Shuffles use a pseudo-random generator
-seeded by the number of posts, so the same posts always get the same answer.
+permutation test for each sample instead. The null hypothesis is the one a poster cares about: the
+hour makes no difference to the same person. Under it, which of a poster's own posts got which result
+is arbitrary, so each poster's results are shuffled among that poster's own posts, keeping every
+post's time and keeping who posted when. Posts with no known author are shuffled among themselves,
+and an author's only post stays where it is, since it cannot show whether the hour helped. The
+within-poster adjustment of 3.1 and the whole reliability check, including smoothing and pooling, are
+then repeated on each shuffle. Shuffling across all posts instead would break the link between
+regulars and their usual hours and give too low a bar.
+
+This is done 99 times, and the 95th percentile of the shuffled values (the 5th highest) becomes that
+sample's noise bar, floored at 0.25. Seen as an exact permutation test [12], a real value above it
+corresponds to a one-sided p-value of at most 5/100 = 0.05. Using the 95th percentile of 99 shuffles
+rather than the highest of 19 makes the bar itself stable: with 19 shuffles, the bar for r/dickgirls
+ranged from 0.23 to 0.57 depending on the shuffles drawn, against a real value of 0.49. Shuffles use a
+pseudo-random generator seeded by the number of posts, so the same posts always get the same answer.
+The whole analysis took 20 to 115 ms per subreddit in testing.
 
 The trust placed in the performance pattern is how far reliability clears the bar, scaled to 0 to 1:
 `trust = clamp((reliability − bar) / (1 − bar), 0, 1)`.
 
-The shuffles move the within-poster ranks of 3.1 between posts, so the bar measures how much
-agreement chance produces once posters' habits are taken out.
-
 Across the 13 trans creator subreddits in the November 2026 snapshots (upvotes, Madrid time), the bar
-ranged from 0.30 to 0.62. On plain ranks, nine of the 13 showed reliability between 0.57 and 0.95.
-Measured against each poster's usual result, only r/GoneWildTrans keeps a clear pattern (0.59
-against a bar of 0.30), and r/dickgirls barely clears its bar (0.52 against 0.50). In
-r/SmallDickGirls reliability fell from 0.91 to 0.12 and in r/TransAngel from 0.76 to 0, so in those
-subreddits the apparent best hours were the regulars' posting habits, and the recommendations now
+ranged from 0.25 to 0.65. On plain ranks, nine of the 13 showed reliability between 0.60 and 0.95.
+Measured against each poster's usual result and tested against the within-poster null, only
+r/dickgirls clears its bar, weakly (0.49 against 0.37, trust 0.18). r/GoneWildTrans falls just short
+(0.60 against 0.65) and r/ThiccTransWomen further (0.46 against 0.61). In r/SmallDickGirls
+reliability fell from 0.90 to 0.10 and in r/TransAngel from 0.74 to 0, so in those subreddits the
+apparent best hours were the regulars' posting habits. In 12 of the 13 subreddits the recommendations
 follow audience activity.
 
 ### 3.4 The best-time score
@@ -245,9 +260,9 @@ usual: random hours 49.2% (noise 1.7 points).
 
 | Method | Same poster | t vs random | Beat own usual | t vs random | Any post |
 | --- | --- | --- | --- | --- | --- |
-| **Tidewatch best-time score** | **0.510** | 2.23 | **52.8%** | 2.41 | 0.536 |
+| **Tidewatch best-time score** | **0.510** | 2.24 | **52.8%** | 2.37 | 0.535 |
 | Audience activity only | 0.510 | 2.24 | 52.8% | 2.37 | 0.535 |
-| How posts did, against each poster's usual | 0.495 | −0.55 | 50.0% | 0.25 | 0.528 |
+| How posts did, against each poster's usual | 0.499 | −0.20 | 51.4% | 0.74 | 0.530 |
 | How posts did, plain ranks (previous method) | 0.501 | 0.09 | 52.8% | 1.46 | 0.567 |
 | Where top 10% of posts were created | 0.492 | −1.62 | 48.8% | −0.21 | 0.557 |
 
@@ -258,7 +273,7 @@ t −2.93 on the same-poster measure), even though it looked better on plain ran
 
 **All 43 subreddits Tidewatch snapshots, 128 splits** (creator and general communities together):
 the best-time score reached 0.506 on the same-poster measure against 0.500 for random hours (t 0.54),
-and "how posts did, against each poster's usual" reached 0.510 (t 1.69). In general subreddits,
+and "how posts did, against each poster's usual" reached 0.512 (t 1.95). In general subreddits,
 where few people post more than once or twice, the same-poster measure rests on fewer posts and the
 results cannot be told apart from chance.
 
@@ -360,6 +375,16 @@ are recorded here so that the earlier published figures can be read correctly.
    subreddits is that posts in the recommended hours beat their poster's usual result 52.8% of the
    time against 49.2% for random hours. Two further candidates were tested and rejected at this step:
    hours with the fewest competing posts and comments per competing post (section 3.4).
+4. **External review.** An independent review of the code raised four points that were checked and
+   fixed. The permutation test shuffled results across all posts, which breaks the link between
+   regulars and their hours; it now shuffles each poster's results among their own posts (3.3), and
+   under that test r/GoneWildTrans no longer clears its bar. Nineteen shuffles made the bar itself
+   unstable; it is now the 95th percentile of 99. Days for the split-half check were UTC calendar
+   days; they now start at the community's quietest hour, which keeps the check independent of the
+   viewer's time zone (the review suggested using the viewer's time zone, which would have made a
+   subreddit's confidence depend on who is looking). Each post was included in its own author's
+   average; it is now left out. The backtest's headline figures did not change (52.8% against 49.2%),
+   and shrink strengths from 0.5 to 8 performed alike.
 
 ## References
 

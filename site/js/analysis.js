@@ -116,22 +116,24 @@ export function percentileRanks(values) {
 const authorOf = (p) => (p.author && p.author !== '[deleted]' ? p.author : null);
 
 /**
- * Ranks measured against each author's own usual result: rank − (author's average rank, shrunk
- * toward 0.5 by `shrink` imaginary posts) + 0.5.
+ * Ranks measured against each author's own usual result: rank − (the author's average rank over
+ * their other posts, shrunk toward 0.5 by `shrink` imaginary posts) + 0.5. Leaving the post out of
+ * its own author's average keeps a post from pulling its own benchmark toward itself.
  *
  * In communities where a few regulars make most of the posts, an hour can look good only because
  * a popular regular habitually posts then, and the split-half check can't tell (the same regular
  * posts at that hour every day). Comparing each post with its own author's usual result asks the
  * question a poster cares about: does the same person do better at this hour than at others? An
  * author who always posts at one hour adds nothing either way. Posts with no known author keep
- * their rank, and a single-author dataset (one account's own posts) only shifts by a constant.
+ * their rank. scoreSlots skips this step when every known post has the same author (one account's
+ * own posts), since there is nothing to separate.
  */
 export function withinAuthor(ranks, authors, shrink = 2) {
   const sum = new Map(), n = new Map();
   authors.forEach((a, i) => { if (a) { sum.set(a, (sum.get(a) || 0) + ranks[i]); n.set(a, (n.get(a) || 0) + 1); } });
   return ranks.map((r, i) => {
     const a = authors[i];
-    return a ? r - (sum.get(a) + shrink * 0.5) / (n.get(a) + shrink) + 0.5 : r;
+    return a ? r - (sum.get(a) - r + shrink * 0.5) / (n.get(a) - 1 + shrink) + 0.5 : r;
   });
 }
 
@@ -181,29 +183,37 @@ export function correlation(xs, ys) {
  * 3. `score` is the resulting average as a percentage: 50 is a typical hour,
  *    65 means posts published then ranked 15 points above their authors' usual.
  * 4. `reliability` says whether the pattern is real: posts are split into two
- *    halves by calendar day, each half is scored separately, and the two grids
- *    are compared (averaged over three different splits). If good hours were
- *    good by chance, the halves disagree. The correlation is
- *    stepped up to the full sample (Spearman-Brown) and floored at 0, so 1
- *    means the halves agree perfectly and 0 means no agreement at all.
- * 5. `noiseLevel` is how high reliability gets by chance for this many posts at
- *    these hours: the ranks are shuffled across posts `permutations` times
- *    (keeping every post's hour and day) and the highest shuffled reliability
- *    is kept. With 19 shuffles that is a one-sided 5% permutation test. Small
- *    samples reach 0.4 to 0.6 by chance, large ones about 0.3.
+ *    halves by day, each half is scored separately, and the two grids are
+ *    compared (averaged over three different splits). If good hours were good
+ *    by chance, the halves disagree. The correlation is stepped up to the full
+ *    sample (Spearman-Brown) and floored at 0, so 1 means the halves agree
+ *    perfectly and 0 means no agreement at all. "Days" run from the hour of day
+ *    (UTC) when the fewest posts go up, so one evening's posts stay together and
+ *    the answer doesn't depend on the viewer's time zone.
+ * 5. `noiseLevel` is how high reliability gets when the hour makes no difference
+ *    to the same poster: each author's results are shuffled among that author's
+ *    own posts `permutations` times (who posted when stays as it was; posts with
+ *    no known author are shuffled among themselves; an author's only post stays
+ *    put, since it can't show whether the hour helped), and the 95th percentile
+ *    of the shuffled reliabilities is kept. Real reliability above it passes a
+ *    one-sided 5% permutation test. Without `byAuthor` all ranks are shuffled.
  */
-export function scoreSlots(posts, { timeZone, metric = 'engagement', prior = 3, pool = 8, permutations = 19, byAuthor = true } = {}) {
+export function scoreSlots(posts, { timeZone, metric = 'engagement', prior = 3, pool = 8, permutations = 99, byAuthor = true, shrink = 2 } = {}) {
   const values = posts.map((p) => metricValue(p, metric));
   const empty = new Array(SLOTS).fill(0);
   const valid = posts.length >= 2 && values.some((v) => v !== values[0]);
   if (!valid) return { score: new Array(SLOTS).fill(null), counts: empty, rawCounts: empty.slice(), valid: false, reliability: 0, noiseLevel: 1 };
   const raw = percentileRanks(values);
-  const ranks = byAuthor ? withinAuthor(raw, posts.map(authorOf)) : raw;
+  const authors = posts.map(authorOf);
+  const perAuthor = byAuthor ? groupIndexes(authors) : null;
+  const adjust = perAuthor && perAuthor.size > 1 ? (rk) => withinAuthor(rk, authors, shrink) : (rk) => rk;
+  const ranks = adjust(raw);
   const slots = posts.map((p) => slotOf(p.createdAt, timeZone));
   const grid = pooledGrid(slots, ranks, { prior, pool });
-  // Three ways of splitting calendar days in half (by day number mod 4: {0,1}|{2,3},
-  // {0,2}|{1,3}, {0,3}|{1,2}); one split alone agrees by chance too often.
-  const group = posts.map((p) => Math.floor(p.createdAt / DAY_MS) % 4);
+  // Three ways of splitting days in half (by day number mod 4: {0,1}|{2,3}, {0,2}|{1,3},
+  // {0,3}|{1,2}); one split alone agrees by chance too often.
+  const cut = quietestHourUTC(posts);
+  const group = posts.map((p) => Math.floor((p.createdAt - cut * HOUR) / DAY_MS) % 4);
   const halvesBySplit = [[0, 1], [0, 2], [0, 3]].map((pair) => {
     const halves = [[], []];
     group.forEach((g, i) => halves[pair.includes(g) ? 0 : 1].push(i));
@@ -218,15 +228,44 @@ export function scoreSlots(posts, { timeZone, metric = 'engagement', prior = 3, 
     return r > 0 ? (2 * r) / (1 + r) : 0;
   };
   const reliability = reliabilityOf(ranks);
+  if (!permutations) return { ...grid, valid: true, reliability, noiseLevel: NOISE_FLOOR };
+  // Groups whose results are exchanged with each other under "the hour makes no difference".
+  const unknown = authors.map((a, i) => (a ? -1 : i)).filter((i) => i >= 0);
+  const pools = perAuthor
+    ? [...perAuthor.values(), unknown].filter((idx) => idx.length > 1)
+    : [posts.map((_, i) => i)];
   // Seeded by the sample size so the same posts always give the same answer.
   const random = seededRandom(posts.length);
-  let noiseLevel = 0;
+  const shuffledReliability = [];
   for (let k = 0; k < permutations; k++) {
-    const shuffled = ranks.slice();
-    for (let i = shuffled.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
-    noiseLevel = Math.max(noiseLevel, reliabilityOf(shuffled));
+    const shuffled = raw.slice();
+    for (const idx of pools) {
+      for (let i = idx.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [shuffled[idx[i]], shuffled[idx[j]]] = [shuffled[idx[j]], shuffled[idx[i]]];
+      }
+    }
+    shuffledReliability.push(reliabilityOf(adjust(shuffled)));
   }
-  return { ...grid, valid: true, reliability, noiseLevel: permutations ? noiseLevel : NOISE_FLOOR };
+  // The 95th percentile: with 99 shuffles, the 5th highest.
+  shuffledReliability.sort((a, b) => b - a);
+  const noiseLevel = shuffledReliability[Math.max(0, Math.ceil(0.05 * (permutations + 1)) - 1)];
+  return { ...grid, valid: true, reliability, noiseLevel };
+}
+
+/** Indexes of the posts by each known author. */
+function groupIndexes(authors) {
+  const groups = new Map();
+  authors.forEach((a, i) => { if (a) (groups.get(a) || groups.set(a, []).get(a)).push(i); });
+  return groups;
+}
+
+/** Hour of day, in UTC, when the fewest posts went up (smoothed with its neighbours). */
+function quietestHourUTC(posts) {
+  const counts = new Array(24).fill(0);
+  posts.forEach((p) => { counts[Math.floor(p.createdAt / HOUR) % 24] += 1; });
+  const smoothed = counts.map((c, h) => counts[(h + 23) % 24] + 2 * c + counts[(h + 1) % 24]);
+  return smoothed.indexOf(Math.min(...smoothed));
 }
 
 /** Small deterministic generator (mulberry32) for the permutation test. */
