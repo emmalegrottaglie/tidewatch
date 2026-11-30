@@ -1,40 +1,53 @@
 // Checks whether Tidewatch's best hours hold up on posts it hasn't seen.
 //
-//   node scripts/backtest-best-times.mjs <reddit-snapshot-dir> [--metric upvotes] [--top 18] [--tz Europe/Madrid]
+//   node scripts/backtest-best-times.mjs <reddit-snapshot-dir> [--metric upvotes] [--top 18] [--tz Europe/Madrid] [--subs a,b,c]
 //
-// For each saved subreddit snapshot (data/public/reddit/*.json from the pipeline, or site/data/reddit
-// locally), the posts are split by time three ways: the oldest 60%, 70% and 80% train each method and
-// the remaining newest posts test it. A method's result is the average percentile rank, within the
-// test posts, of test posts published in its `--top` best hours of the week: 0.5 is what any hour gets
-// on average, higher means its best hours really did pick better-performing posts. Random sets of
-// hours give the noise level, and a paired comparison says whether one method beats another by more
-// than chance.
+// For each saved subreddit snapshot (data/reddit/*.json as published with the site, or
+// data/public/reddit from the pipeline), the posts are split by time three ways: the oldest 60%,
+// 70% and 80% train each method and the remaining newest posts test it. Each method picks its
+// `--top` best hours of the week, and the test posts published in those hours are scored three ways:
+//
+//  - "same poster": each test post's percentile rank minus its author's average rank over the
+//    test period, plus 0.5 (authors with at least two test posts only). This is the question a
+//    poster cares about: does the same person do better in these hours than in their other hours?
+//    0.5 is what any set of hours gets on average.
+//  - "beat own usual": the share of those posts that did better than their author's average.
+//  - "any post": the plain percentile rank among all test posts. Habitual posters inflate this
+//    one: if a popular regular always posts at 10pm, 10pm "predicts" good posts without the hour
+//    doing anything.
+//
+// Random sets of hours give the noise level, and t statistics (per subreddit averages) say whether
+// a method beats random hours, or the first method, by more than chance.
 
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { scoreSlots, bestTimes, activityRate, percentileRanks, slotOf, smoothRing, metricValue, collapseGrid } from '../site/js/analysis.js';
+import { scoreSlots, bestTimes, activityRate, percentileRanks, slotOf, smoothRing, metricValue, collapseGrid, withinAuthor } from '../site/js/analysis.js';
 import { argValue, isMain } from './util.mjs';
 
 const SETTLE_MS = 48 * 3600_000;
+const RANDOM_SETS = 400;
 const minMax = (v) => {
   const n = v.filter((x) => x !== null && Number.isFinite(x));
   const lo = Math.min(...n), hi = Math.max(...n);
   return v.map((x) => (x === null || !Number.isFinite(x) ? null : hi > lo ? (x - lo) / (hi - lo) : 0.5));
 };
+const authorOf = (p) => (p.author && p.author !== '[deleted]' ? p.author : null);
 
 /** The methods compared, each trained on one set of posts and audience activity. */
 export function methods(train, activity, { timeZone, metric }) {
   const byHour = collapseGrid(activity.rate, 'hour');
   const audience = activity.rate.map((r, s) => (r !== null ? r : byHour[s % 24] ?? 0));
   const grid = scoreSlots(train, { timeZone, metric });
+  const rawGrid = scoreSlots(train, { timeZone, metric, byAuthor: false });
   const values = train.map((p) => metricValue(p, metric));
   const threshold = [...values].sort((a, b) => b - a)[Math.floor(values.length * 0.1)];
   const topCounts = new Array(168).fill(0);
   train.forEach((p, i) => { if (values[i] >= threshold) topCounts[slotOf(p.createdAt, timeZone)] += 1; });
   return {
     'Tidewatch best-time score': bestTimes(grid, { rate: audience }, { audience: true }).score,
-    'How posts did only': minMax(grid.score),
     'Audience activity only': minMax(audience),
+    'How posts did (same poster)': minMax(grid.score),
+    'How posts did (any post)': minMax(rawGrid.score),
     'Where top 10% posts were created': minMax(smoothRing(topCounts)),
   };
 }
@@ -42,9 +55,10 @@ export function methods(train, activity, { timeZone, metric }) {
 let seed = 7;
 const random = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
 
-export async function backtest(dir, { metric = 'upvotes', top = 18, timeZone = 'Europe/Madrid' } = {}) {
-  const files = (await readdir(dir)).filter((f) => f.endsWith('.json') && f !== 'index.json');
-  const cases = []; // { sub, results: { method: value }, random: [values] }
+export async function backtest(dir, { metric = 'upvotes', top = 18, timeZone = 'Europe/Madrid', subs = null } = {}) {
+  const wanted = subs ? new Set(subs.map((s) => s.toLowerCase())) : null;
+  const files = (await readdir(dir)).filter((f) => f.endsWith('.json') && f !== 'index.json' && (!wanted || wanted.has(f.slice(0, -5).toLowerCase())));
+  const cases = []; // { sub, results: { method: { samePoster, beatOwn, anyPost } }, random: [same] }
   for (const file of files) {
     const data = JSON.parse(await readFile(join(dir, file), 'utf8'));
     const posts = data.posts.filter((p) => !p.excludeFromPerformance && p.createdAt <= data.fetchedAt - SETTLE_MS);
@@ -59,18 +73,27 @@ export async function backtest(dir, { metric = 'upvotes', top = 18, timeZone = '
         data.activity.intervals.map(([a, b]) => [a, Math.min(b, cut)]).filter(([a, b]) => b > a),
         timeZone);
       const ranks = percentileRanks(test.map((p) => metricValue(p, metric)));
+      const authors = test.map(authorOf);
+      const perAuthor = {};
+      authors.forEach((a) => { if (a) perAuthor[a] = (perAuthor[a] || 0) + 1; });
+      const own = withinAuthor(ranks, authors, 0);
+      const repeat = authors.map((a) => Boolean(a) && perAuthor[a] >= 2);
       const slots = test.map((p) => slotOf(p.createdAt, timeZone));
       const score = (chosen) => {
-        let sum = 0, n = 0;
-        slots.forEach((s, i) => { if (chosen.has(s)) { sum += ranks[i]; n += 1; } });
-        return n ? sum / n : 0.5;
+        let any = 0, nAny = 0, same = 0, beat = 0, nSame = 0;
+        slots.forEach((s, i) => {
+          if (!chosen.has(s)) return;
+          any += ranks[i]; nAny += 1;
+          if (repeat[i]) { same += own[i]; beat += own[i] > 0.5 ? 1 : 0; nSame += 1; }
+        });
+        return { samePoster: nSame ? same / nSame : 0.5, beatOwn: nSame ? beat / nSame : 0.5, anyPost: nAny ? any / nAny : 0.5 };
       };
       const results = {};
       for (const [name, scores] of Object.entries(methods(train, activity, { timeZone, metric }))) {
         const best = scores.map((v, s) => [v ?? -1, s]).sort((a, b) => b[0] - a[0]).slice(0, top).map(([, s]) => s);
         results[name] = score(new Set(best));
       }
-      const randomScores = Array.from({ length: 400 }, () => {
+      const randomScores = Array.from({ length: RANDOM_SETS }, () => {
         const chosen = new Set();
         while (chosen.size < top) chosen.add(Math.floor(random() * 168));
         return score(chosen);
@@ -81,36 +104,58 @@ export async function backtest(dir, { metric = 'upvotes', top = 18, timeZone = '
   return cases;
 }
 
-/** Average per method, its distance from random in noise units, and a paired t against the first method. */
+const mean = (v) => v.reduce((a, b) => a + b, 0) / v.length;
+const tStat = (diffs) => {
+  const m = mean(diffs);
+  const sd = Math.sqrt(diffs.reduce((a, b) => a + (b - m) ** 2, 0) / Math.max(1, diffs.length - 1));
+  return sd ? m / (sd / Math.sqrt(diffs.length)) : 0;
+};
+
+/**
+ * For each measure: random hours' average and noise level, then per method its average, distance
+ * from random in noise units, t against random hours and paired t against the first method (both
+ * across subreddits, each subreddit's splits averaged first).
+ */
 export function summarize(cases) {
   const names = Object.keys(cases[0].results);
-  const randomAverages = cases[0].random.map((_, k) => cases.reduce((t, c) => t + c.random[k], 0) / cases.length);
-  const mean = randomAverages.reduce((a, b) => a + b, 0) / randomAverages.length;
-  const sd = Math.sqrt(randomAverages.reduce((a, b) => a + (b - mean) ** 2, 0) / randomAverages.length);
   const subs = [...new Set(cases.map((c) => c.sub))];
-  const perSub = (name) => subs.map((s) => { const v = cases.filter((c) => c.sub === s).map((c) => c.results[name]); return v.reduce((a, b) => a + b, 0) / v.length; });
-  const base = perSub(names[0]);
-  return {
-    subreddits: subs.length, cases: cases.length, random: { mean, sd },
-    methods: names.map((name) => {
-      const values = perSub(name);
-      const avg = cases.reduce((t, c) => t + c.results[name], 0) / cases.length;
-      const diffs = values.map((v, i) => v - base[i]);
-      const dMean = diffs.reduce((a, b) => a + b, 0) / diffs.length;
-      const dSd = Math.sqrt(diffs.reduce((a, b) => a + (b - dMean) ** 2, 0) / Math.max(1, diffs.length - 1));
-      return { name, average: avg, sdAboveRandom: (avg - mean) / sd, pairedT: dSd ? dMean / (dSd / Math.sqrt(diffs.length)) : 0 };
-    }),
-  };
+  const perSub = (get) => subs.map((s) => mean(cases.filter((c) => c.sub === s).map(get)));
+  const measures = {};
+  for (const key of ['samePoster', 'beatOwn', 'anyPost']) {
+    const randomAverages = cases[0].random.map((_, k) => mean(cases.map((c) => c.random[k][key])));
+    const rMean = mean(randomAverages);
+    const rSd = Math.sqrt(mean(randomAverages.map((x) => (x - rMean) ** 2)));
+    const randomPerSub = perSub((c) => mean(c.random.map((r) => r[key])));
+    const base = perSub((c) => c.results[names[0]][key]);
+    measures[key] = {
+      random: { mean: rMean, sd: rSd },
+      methods: names.map((name) => {
+        const values = perSub((c) => c.results[name][key]);
+        const average = mean(cases.map((c) => c.results[name][key]));
+        return {
+          name, average, sdAboveRandom: (average - rMean) / rSd,
+          tVsRandom: tStat(values.map((v, i) => v - randomPerSub[i])),
+          pairedT: tStat(values.map((v, i) => v - base[i])),
+        };
+      }),
+    };
+  }
+  return { subreddits: subs.length, cases: cases.length, measures };
 }
+
+const LABELS = { samePoster: 'Same poster (rank vs own usual, 0.5 = no change)', beatOwn: 'Beat own usual (share of posts)', anyPost: 'Any post (plain rank, inflated by habitual posters)' };
 
 if (isMain(import.meta.url)) {
   const dir = process.argv[2];
-  if (!dir) { console.error('usage: node scripts/backtest-best-times.mjs <reddit-snapshot-dir> [--metric upvotes] [--top 18] [--tz Europe/Madrid]'); process.exit(2); }
-  const opts = { metric: argValue('--metric', 'upvotes'), top: Number(argValue('--top', 18)), timeZone: argValue('--tz', 'Europe/Madrid') };
+  if (!dir) { console.error('usage: node scripts/backtest-best-times.mjs <reddit-snapshot-dir> [--metric upvotes] [--top 18] [--tz Europe/Madrid] [--subs a,b,c]'); process.exit(2); }
+  const subsArg = argValue('--subs', '');
+  const opts = { metric: argValue('--metric', 'upvotes'), top: Number(argValue('--top', 18)), timeZone: argValue('--tz', 'Europe/Madrid'), subs: subsArg ? subsArg.split(',') : null };
   const s = summarize(await backtest(dir, opts));
   console.log(`${s.subreddits} subreddits, ${s.cases} train/test splits, ${opts.metric}, best ${opts.top} hours of the week.`);
-  console.log(`Random hours: ${s.random.mean.toFixed(3)} (noise level ${s.random.sd.toFixed(3)})`);
-  for (const m of s.methods) {
-    console.log(`${m.name.padEnd(34)} ${m.average.toFixed(3)}  ${m.sdAboveRandom.toFixed(1)}x noise above random  paired t vs first ${m.pairedT.toFixed(2)}`);
+  for (const [key, m] of Object.entries(s.measures)) {
+    console.log(`\n${LABELS[key]}: random hours ${m.random.mean.toFixed(3)} (noise level ${m.random.sd.toFixed(4)})`);
+    for (const x of m.methods) {
+      console.log(`  ${x.name.padEnd(34)} ${x.average.toFixed(3)}  ${x.sdAboveRandom.toFixed(1).padStart(5)}x noise  t vs random ${x.tVsRandom.toFixed(2).padStart(5)}  t vs first ${x.pairedT.toFixed(2)}`);
+    }
   }
 }

@@ -46,7 +46,12 @@ the audience is active with how well posts published at each hour did.
 
 1. Posts younger than 24 hours (48 on Reddit) are excluded; they are still collecting interactions.
 2. Each post gets its percentile rank among all posts read (the share of posts it beat, ties split),
-   which is graded but bounded and indifferent to how skewed the platform's numbers are.
+   which is graded but bounded and indifferent to how skewed the platform's numbers are. In a
+   community the rank is then measured against its author's usual rank (`withinAuthor`), so an
+   hour isn't credited because a popular regular habitually posts then. In many creator
+   subreddits ten regulars make 40-66% of the posts, and without this step their habits looked
+   like strong, consistent hour effects. A single account's posts all share one author, so its
+   ranks are unchanged.
 3. Ranks and counts are summed for each of the 168 hours of the week, in the chosen time zone,
    smoothed with neighbouring hours, and pooled toward the same hour on the other days (eight
    imaginary posts at the hour-of-day average, which is itself shrunk toward 50%).
@@ -59,28 +64,34 @@ the audience is active with how well posts published at each hour did.
    Performance gets up to 60% of the weight, in proportion to how far the consistency check is
    above the noise bar; otherwise the score follows the audience.
 
-"How posts did" (average rank, 50% = typical hour) and the raw activity view remain available as
+"How posts did" (50% = as usual; in a community, relative to each poster's usual) and the raw activity view remain available as
 toggles. Today and the current hour, in the chosen time zone, are marked on the charts.
 
 ### How well it works
 
 [`scripts/backtest-best-times.mjs`](scripts/backtest-best-times.mjs) checks the best hours against
 posts the method hasn't seen: each saved subreddit is split by time (the oldest 60%, 70% and 80% of
-posts train the method, the newest posts test it), and the result is the average percentile rank of
-test posts published in the 18 best hours of the week. Any hour averages 0.5.
+posts train the method, the newest posts test it). Test posts published in each method's 18 best
+hours of the week are scored against their own author's average over the test period: does the
+same person do better in those hours than in their other hours? Random hours give the noise level.
 
-On 12 subreddit snapshots (November 2026, upvotes), posts in the best-time score's top hours beat
-54% of the other test posts on average, against 50% for random hours (4.5 times the noise level).
-Alternatives tried, including performance alone, more pooling, a 1 to 4 hour lead on audience
-activity, hour of day only, and counting where the top 10% of posts were created (the method
-tools like Reddit Timer describe), all landed within noise of it (paired t below 1.4 across 12
-subreddits), so the score was left as it is. Audience activity alone does worst. The takeaway for
-users: timing gives a real but modest edge, the hour matters far more than the day, and what is
-posted matters more than when.
+On 13 trans creator subreddits (November 2026 snapshots, upvotes), posts in the best-time score's
+top hours beat their poster's usual result 52.8% of the time, against 49.2% for random hours
+(t = 2.4 across subreddits). Audience activity alone does as well, because in most of these
+subreddits no hour does reliably better for the same poster and the score follows the audience.
+Counting where the top 10% of posts were created (the method tools like Reddit Timer describe)
+does slightly worse than random for the same poster: it points at the hours popular regulars post
+in. The same comparison on plain ranks, which habitual posters inflate, is also printed. Across all
+43 subreddits, including general ones, the same-poster edge is smaller and within noise. The
+takeaway for users: posting when the most people are online gives a modest but real edge, the
+hour matters far more than the day, and what is posted matters more than when.
 
 ```sh
 node scripts/backtest-best-times.mjs site/data/reddit --metric upvotes --top 18
+node scripts/backtest-best-times.mjs site/data/reddit --subs dickgirls,gonewildtrans,smalldickgirls,sounding,tgooner,thicctranswomen,traaansbiansafterdark,transandchubby,transangel,transbbws,transgoonergirls,tspee,venustrans
 ```
+
+`site/data/reddit` holds local copies of the published snapshots (`data/reddit/*.json` on the site).
 
 The full explanation is on the site's [How it works](site/method.html) page, and the code is in
 [`site/js/analysis.js`](site/js/analysis.js). The methodology paper,

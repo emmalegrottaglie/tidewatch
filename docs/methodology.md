@@ -7,14 +7,19 @@ longer source review, with pinpoint locations and the sources that could not be 
 ## Abstract
 
 Tidewatch recommends hours of the week to post in a subreddit. It combines when the community is
-active with how well posts published at each hour did. Performance is measured as each post's
-percentile rank, averaged per hour, smoothed and pooled across days, and it only influences the
-recommendation as far as a split-half reliability check clears a permutation-based noise bar for that
-subreddit. A time-based holdout test on 12 subreddits shows the recommended hours pick posts that beat
-54% of later posts, against 50% for random hours: a modest but clearly non-random edge. No alternative
-tried, including counting where top posts were created (the approach other tools describe), did
-reliably better. The main practical findings agree with the published research: the hour of day
-carries most of the signal, the day of the week very little, and timing matters less than content.
+active with how well posts published at each hour did, where "how well" means how much better the
+same person did when posting at that hour than they usually do. Comparing each post with its own
+poster's usual result turned out to be essential: in creator subreddits the ten most active posters
+make up to two thirds of the posts and each tends to post at the same time every day, so plain
+per-hour averages showed strong, consistent "best hours" that were really those regulars' habits.
+Performance only influences the recommendation as far as a split-half reliability check clears a
+permutation-based noise bar for that subreddit; in most creator subreddits it does not, and the
+recommendation follows when the audience is most active. A time-based holdout test on 13 trans
+creator subreddits shows that posts published in the recommended hours beat their own poster's usual
+result 52.8% of the time, against 49.2% for random hours, consistently across subreddits. Counting
+where top posts were created, the approach other tools describe, did slightly worse than random for
+the same poster. The edge from timing is modest, and the hour of day matters far more than the day of
+the week.
 
 ## 1. The question
 
@@ -78,6 +83,26 @@ post is ranked against all others, an hour's average rank is a per-post success 
 simply has more posts does not score higher. This is the same normalization for competition that
 Lakkaraju et al. and Olson use [4, 5].
 
+**Against the poster's own usual result.** Per-post ranks still mix two things: whether the hour
+helps, and who posts at that hour. In the 13 trans creator subreddits studied, the ten most active
+posters made between 14% and 66% of all posts (61% in r/dickgirls, 66% in r/SmallDickGirls), and
+regulars tend to post at the same time every day. In r/SmallDickGirls, one regular posted 81 times
+at 22h with an average rank of 0.69, and another posted 72 times at 13h with an average rank of 0.30.
+Plain averages made 22h look strong and 13h look weak, and the split-half check in 3.3 could not tell,
+because the same regulars post at the same hours on every day.
+
+In a community, each post's rank is therefore measured against its author's usual rank:
+`rank − (author's average rank, shrunk toward 0.5 by 2 imaginary posts) + 0.5`. This is a
+within-person comparison: a post only counts in its hour's favour when it did better than its own
+poster usually does. Authors who always post at one hour contribute nothing either way, and authors
+who post at different hours show whether the hour made a difference. Shrinking the author average
+keeps an author with one or two posts from having their result cancelled out entirely. Posts with no
+known author keep their plain rank. On a single account (an imported export or one user's posts),
+every post shares one author whose average rank is 0.5, so the ranks are unchanged.
+
+The question this answers is the one a user has: if I post at this hour instead of another, do I do
+better? It deliberately does not credit an hour for who already posts in it.
+
 ### 3.2 Per-hour estimates with partial pooling
 
 Ranks are averaged for each of the 168 hours of the week. With 1,800 posts that is about 11 posts per
@@ -130,12 +155,16 @@ seeded by the number of posts, so the same posts always get the same answer.
 The trust placed in the performance pattern is how far reliability clears the bar, scaled to 0 to 1:
 `trust = clamp((reliability − bar) / (1 − bar), 0, 1)`.
 
-Across the nine trans-creator subreddits in the November 2026 snapshots (upvotes, Madrid time), the
-bar ranged from 0.30 to 0.46 for the seven with more than 1,000 scored posts, and reached 0.59 and
-0.62 for r/transandchubby (about 590 posts) and r/tspee (about 250 posts). Their reliability, 0.35 and 0.31, is below those bars, so their
-apparent best hours are treated as noise and their recommendations follow audience activity. Under
-the earlier fixed threshold of 0.25 both would have been rated as having a pattern. For comparison,
-r/GoneWildTrans scored 0.81 against a bar of 0.38, and r/dickgirls 0.95 against 0.39.
+The shuffles move the within-poster ranks of 3.1 between posts, so the bar measures how much
+agreement chance produces once posters' habits are taken out.
+
+Across the 13 trans creator subreddits in the November 2026 snapshots (upvotes, Madrid time), the bar
+ranged from 0.30 to 0.62. On plain ranks, nine of the 13 showed reliability between 0.57 and 0.95.
+Measured against each poster's usual result, only r/GoneWildTrans keeps a clear pattern (0.59
+against a bar of 0.30), and r/dickgirls barely clears its bar (0.52 against 0.50). In
+r/SmallDickGirls reliability fell from 0.91 to 0.12 and in r/TransAngel from 0.76 to 0, so in those
+subreddits the apparent best hours were the regulars' posting habits, and the recommendations now
+follow audience activity.
 
 ### 3.4 The best-time score
 
@@ -148,15 +177,18 @@ Performance gets weight `0.6 × trust`, so it counts for nothing when it looks l
 most 60% when it is perfectly consistent. The blend is rescaled so the best hour of the week scores
 100. With fewer than 15 scored posts, performance is left out.
 
-The audience term is the least supported part of the score, and it is presented as a heuristic. The
-evidence on audience activity is mixed. Per-post success does not peak at peak activity on Reddit
-[4, 5]. On the other hand, a study of personalized posting schedules on Twitter and Facebook found
-that schedules built from when a user's audience is active, weighted for competing posts, gave
-reaction gains of up to 17% on Facebook and 4% on Twitter over global baselines [13]. In Tidewatch's
-own backtest (section 4) audience activity alone beat random hours but was the weakest of the signals
-tried. The audience term is kept because it gives a sensible default when a subreddit's performance
-pattern cannot be told apart from noise: posting when people are around is unlikely to hurt, and it is
-the only signal available for small communities.
+The published evidence on audience activity is mixed. Per-post success does not peak at peak
+activity across Reddit as a whole [4, 5], while a study of personalized posting schedules on Twitter
+and Facebook found that schedules built from when a user's audience is active, weighted for competing
+posts, gave reaction gains of up to 17% on Facebook and 4% on Twitter over global baselines [13].
+
+In the creator subreddits studied, the within-poster backtest (section 4) favours the audience.
+Hours with the most comment activity were the hours where the same people did better than usual, by
+a small but consistent margin. Two alternatives tried in development did not help: hours with the
+fewest competing posts did worse than random for the same poster, and comments per competing post
+(attention per new post) did no better than random. So for these communities the honest best time is
+when the most people are online, and that is what the score recommends whenever no hour-specific
+performance pattern clears the noise bar.
 
 ### 3.5 Planning a week
 
@@ -169,10 +201,11 @@ posting frequency) and no two subreddits in the same hour.
 ### 4.1 Design
 
 The question that matters to a user is predictive: if I post in the recommended hours from now on,
-will my posts do better? In-sample scores cannot answer it. Picking the top 18 of 168 noisy hour
-estimates selects partly on noise, and regression to the mean grows with measurement error and is
-strongest when follow-up is limited to cases selected for an extreme first measurement [14]. The best
-hours' displayed scores will therefore tend to overstate how they do next time.
+will my posts do better than they otherwise would? In-sample scores cannot answer it. Picking the top
+18 of 168 noisy hour estimates selects partly on noise, and regression to the mean grows with
+measurement error and is strongest when follow-up is limited to cases selected for an extreme first
+measurement [14]. The best hours' displayed scores will therefore tend to overstate how they do next
+time.
 
 The evaluation uses an out-of-time holdout, the standard design for forecasts, in which "no future
 observations can be used in constructing the forecast" [15]. For each saved subreddit snapshot, posts
@@ -180,81 +213,103 @@ are ordered by time; the oldest 60%, 70% and 80% of the time window train a meth
 newest posts test it, a small version of evaluation on a rolling forecasting origin [15]. Training
 uses only comments from the training period.
 
-**Metric.** Among the test posts, each post's percentile rank (within the test set) is computed. A
-method's result is the mean rank of test posts published in its 18 best hours of the week (about 11%
-of the week). Random hours average 0.5.
+**Measures.** Each method picks its 18 best hours of the week (about 11% of the week). The test posts
+published in those hours are scored three ways:
 
-**Noise level.** 400 random sets of 18 hours per case give the spread of the average under chance.
+- **Same poster:** each test post's percentile rank among the test posts, minus its author's average
+  rank over the test period, plus 0.5, for authors with at least two test posts. Above 0.5 means the
+  same people did better in the chosen hours than in their other hours.
+- **Beat own usual:** the share of those posts that did better than their author's test-period
+  average.
+- **Any post:** the plain percentile rank. Habitual posters inflate this measure: if a popular regular
+  always posts at 10 pm and keeps doing so in the test period, 10 pm "predicts" good posts without the
+  hour doing anything. An earlier version of this evaluation used only this measure.
 
-**Comparison.** Methods are compared in pairs on the same subreddit and split; differences are
-averaged per subreddit first (so the three splits of one subreddit are not counted as independent)
-and tested with a paired t statistic across subreddits.
+**Noise level.** 400 random sets of 18 hours per case give the spread of each measure under chance.
 
-The script is [`scripts/backtest-best-times.mjs`](../scripts/backtest-best-times.mjs):
+**Comparison.** Each subreddit's three splits are averaged first (so they are not counted as
+independent), and methods are compared with random hours and with each other by t statistics across
+subreddits.
+
+The script is [`scripts/backtest-best-times.mjs`](../scripts/backtest-best-times.mjs); `--subs`
+restricts it to a list of subreddits:
 
 ```sh
 node scripts/backtest-best-times.mjs site/data/reddit --metric upvotes --top 18
 ```
 
-### 4.2 Results (November 2026, 12 subreddits, 36 splits)
+### 4.2 Results (November 2026 snapshots, upvotes)
 
-| Method | Upvotes | Times noise above random | Comments |
-| --- | --- | --- | --- |
-| Random hours | 0.501 | — | 0.501 |
-| **Tidewatch best-time score** | **0.539** | 4.5 | 0.533 |
-| How posts did only | 0.552 | 6.1 | 0.545 |
-| Where top 10% of posts were created | 0.549 | 5.8 | 0.539 |
-| Audience activity only | 0.527 | 3.1 | 0.529 |
+**13 trans creator subreddits, 39 splits.** Same poster: random hours 0.501 (noise 0.005). Beat own
+usual: random hours 49.2% (noise 1.7 points).
 
-The permutation noise bar (3.3) left the result unchanged within noise: the same score with a fixed
-0.25 threshold reached 0.541 (upvotes) and 0.532 (comments).
+| Method | Same poster | t vs random | Beat own usual | t vs random | Any post |
+| --- | --- | --- | --- | --- | --- |
+| **Tidewatch best-time score** | **0.510** | 2.23 | **52.8%** | 2.41 | 0.536 |
+| Audience activity only | 0.510 | 2.24 | 52.8% | 2.37 | 0.535 |
+| How posts did, against each poster's usual | 0.495 | −0.55 | 50.0% | 0.25 | 0.528 |
+| How posts did, plain ranks (previous method) | 0.501 | 0.09 | 52.8% | 1.46 | 0.567 |
+| Where top 10% of posts were created | 0.492 | −1.62 | 48.8% | −0.21 | 0.557 |
 
-Further variants tested in development, all within noise of the current score (paired t between
-−1.4 and 1.4 across 12 subreddits, where about 2.2 would be needed): performance weight capped at 0.8
-or 1.0, pooling with 16 or 32 pseudo-posts, a 1 to 4 hour lead on audience activity, and hour of day
-only (ignoring the day of the week).
+With 13 subreddits, a t statistic of about 2.2 is needed for a difference to be unlikely by chance
+(two-sided 5%). The best-time score and audience activity reach it on both same-poster measures.
+"Where top 10% of posts were created" did worse than the best-time score for the same poster (paired
+t −2.93 on the same-poster measure), even though it looked better on plain ranks (0.557).
+
+**All 43 subreddits Tidewatch snapshots, 128 splits** (creator and general communities together):
+the best-time score reached 0.506 on the same-poster measure against 0.500 for random hours (t 0.54),
+and "how posts did, against each poster's usual" reached 0.510 (t 1.69). In general subreddits,
+where few people post more than once or twice, the same-poster measure rests on fewer posts and the
+results cannot be told apart from chance.
 
 ### 4.3 Interpretation
 
-- **The signal is real but modest.** Posting in the recommended hours shifts a post from the 50th to
-  about the 54th percentile on average. This is in line with the literature: content features predict
-  popularity better than timing [8], and some communities show no hour effect at all [6].
-- **No method is clearly best.** The differences between reasonable methods are smaller than the
-  noise with 12 subreddits, so the score was left unchanged rather than tuned to this sample.
-  Performance alone scored highest; the audience term costs a little in large subreddits and is kept
-  for the small ones, where performance is often indistinguishable from noise (3.3, 3.4).
-- **Audience activity alone is the weakest signal,** consistent with the finding that success does not
-  peak when a site is busiest [4].
-- **Days matter little.** On every weekday, posts beat between 44% and 54% of others on average in the
-  subreddits studied, and the day picks of both Tidewatch and other tools move from week to week while
-  the hours stay put. Day-specific "number one" slots should be read as a time of day.
+- **Plain ranks overstated the effect of timing.** On plain ranks every method looked comfortably
+  better than random (0.528 to 0.567 in creator subreddits), but much of that was the same regulars
+  posting at the same hours in training and test. Measured for the same poster, the edge is far
+  smaller.
+- **Posting when the most people are online gives a modest, real edge.** In creator subreddits, posts
+  in the recommended hours beat their poster's usual result 52.8% of the time against 49.2% at random
+  hours, consistently across subreddits. This is in line with the literature: content features
+  predict popularity better than timing [8], and some communities show no hour effect at all [6].
+- **Copying the regulars' hours does not help.** The hours where top posts were created are mostly
+  when popular regulars post, and their success does not carry over to someone else posting then.
+- **Days matter little.** The day picks of both Tidewatch and other tools move from week to week
+  while the hours stay put. Day-specific "number one" slots should be read as a time of day.
 
 ## 5. Comparison with other tools
 
 Postpone's public help pages describe its heatmap as showing when a subreddit's users are most active
 and engaged but do not say how cells are computed [16]. Reddit Timer describes "fetching the top 500
 posts from a subreddit" and placing them in a weekday-by-hour heatmap by creation time [17]. Counting
-where top posts were created mixes success with posting volume, because hours with more posts produce
-more top posts at the same success rate; the "where top 10% of posts were created" variant above is
-the closest equivalent and landed within noise of Tidewatch's score.
+where top posts were created mixes success with posting volume and with who posts when; the "where
+top 10% of posts were created" variant above is the closest equivalent, and in creator subreddits it
+did slightly worse than random hours for the same poster.
 
-On the subreddits compared (r/transbbws, r/ThiccTransWomen, r/GoneWildTrans, r/VenusTrans), Tidewatch
-and Postpone agree on the band of hours (for example 9 to 11 pm Madrid time for r/GoneWildTrans and
-r/transbbws, 5 to 8 pm for r/VenusTrans) and differ mainly on which day is ranked first, which the
-evaluation suggests is mostly noise.
+On r/transbbws, r/ThiccTransWomen, r/GoneWildTrans and r/VenusTrans, the earlier plain-rank version
+of Tidewatch and Postpone agreed on the band of hours and differed mainly on the day. On
+r/SmallDickGirls they disagreed: Postpone ranked Saturday and Sunday 9 to 10 pm first, and plain
+ranks put weekday afternoons first. Measured against each poster's usual result, neither is special:
+posts on Saturday and Sunday at 21 to 22h (30 posts by 6 posters) and on weekdays at 15 to 16h (38
+posts by 11 posters) had plain average ranks of 0.66 and 0.69 but scored 0.51 against their posters'
+usual. Both sets of hours mostly reflected when popular regulars post.
 
 ## 6. Limitations
 
 - **Observational data.** Hours look good partly because good posters choose them.
-- **Small evaluation sample.** With 12 subreddits, differences under about 0.02 cannot be resolved.
+- **Small evaluation sample.** With 13 creator subreddits, same-poster differences under about 0.01
+  cannot be resolved.
 - **Score timing.** Scores are the archive's second reading at about 36 hours; posts that keep rising
   later are undercounted, and removed posts may be missing.
 - **Ranking may have changed.** The hot formula in section 1 is from Reddit's open-source code, which
   was archived in 2017 [1]. What Reddit runs today, including personalized feeds, is not public, so
   the competition argument rests on that code and on older field studies [2, 3, 4].
-- **Audience signal.** Comment activity measures the commenting audience, not lurkers who only vote.
-  Sampled subreddits estimate activity from post counts rather than comments. The audience term is a
-  heuristic (3.4).
+- **Audience signal.** Comment activity measures the commenting audience, not lurkers who only vote,
+  and in small communities the same regulars may drive much of the commenting. Sampled subreddits
+  estimate activity from post counts rather than comments.
+- **What the same-poster comparison can see.** It learns about timing only from people who post at
+  different hours. If an hour truly helps but everyone who posts then always posts then, it cannot
+  tell. The evaluation's same-poster measures use only authors with two or more test posts.
 - **Average, not tail.** Tidewatch optimizes the average rank of an hour's posts. Measures of the top
   tail, such as the share of posts over 100 points [5], can rank hours differently when an hour
   produces both more flops and more hits.
@@ -275,8 +330,8 @@ for evaluation are published with the site under `data/reddit/`.
 
 1. Estimate the pooling strength from the between-hour spread instead of fixing it (3.2).
 2. Use many random day splits for the reliability check, if it stays fast enough in the browser (3.3).
-3. Break the backtest down by subreddit size, to test whether the audience term helps small
-   communities as intended (3.4).
+3. Break the backtest down by subreddit size and by how concentrated posting is among regulars, to
+   see where the same-poster performance signal starts to add to the audience signal.
 4. Re-read a sample of posts at 36 hours and again after 7 days, to measure how much of a final score
    arrives by the time Tidewatch reads it.
 5. Report a tail measure (chance of a top-10% post) next to the average rank, for users who want a

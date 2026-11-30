@@ -25,6 +25,14 @@ const state = {
 const hourText = (hr) => fmtHour(hr, { hour12 });
 const hourRange = (hr) => `${fmtHour(hr, { hour12, style: 'range' })} – ${fmtHour((hr + 1) % 24, { hour12, style: 'range' })}`;
 const fmtPct = (v) => `${Math.round(v)}%`;
+/**
+ * In a community, an hour's performance score is each post's rank measured against what its own
+ * poster usually gets (analysis.withinAuthor), so 50 means "as usual" and 60 means 10 points better.
+ */
+const vsUsual = (v) => {
+  const d = Math.round(v - 50);
+  return d === 0 ? 'about as well as their posters usually do' : `${Math.abs(d)} points ${d > 0 ? 'better' : 'worse'} than their posters usually do`;
+};
 const fmtNum = (v) => (v >= 100 ? Math.round(v).toLocaleString() : v >= 10 ? v.toFixed(1) : v.toFixed(2));
 
 /* ---------- platform picker ---------- */
@@ -290,10 +298,12 @@ function render({ animate = false } = {}) {
         const busier = Math.round((rates.filter((x) => x < rate).length / rates.length) * 100);
         reasons.push(`${name} is busier then than ${busier}% of the week (${fmtNum(rate)} ${activityLabel})`);
       }
-      if (perfCounts) reasons.push(`posts published then beat ${fmtPct(r.grid.score[best.slot])} of the others on ${metricNoun}, where 50% is typical`);
+      if (perfCounts) reasons.push(data.audience
+        ? `posts published then did ${vsUsual(r.grid.score[best.slot])} on ${metricNoun}`
+        : `posts published then beat ${fmtPct(r.grid.score[best.slot])} of the others on ${metricNoun}, where 50% is typical`);
       verdict.append(h('p', {}, `Post around ${DAYS[best.day]} at ${hourText(best.hour)}: ${reasons.join(', and ')}. Based on ${r.counts.eligible.toLocaleString()} posts; times are in ${state.timeZone}.`));
     } else if (r.basis === 'performance') {
-      verdict.append(h('p', {}, `Posts published around ${DAYS[best.day]} at ${hourText(best.hour)} beat ${fmtPct(best.score)} of ${name}'s other posts on ${metricNoun}, on average, where a typical hour scores 50%. Based on ${r.counts.eligible.toLocaleString()} posts; times are in ${state.timeZone}.`));
+      verdict.append(h('p', {}, `Posts published around ${DAYS[best.day]} at ${hourText(best.hour)} ${data.audience ? `did ${vsUsual(best.score)} on ${metricNoun}, on average` : `beat ${fmtPct(best.score)} of ${name}'s other posts on ${metricNoun}, on average, where a typical hour scores 50%`}. Based on ${r.counts.eligible.toLocaleString()} posts; times are in ${state.timeZone}.`));
     } else {
       const rates = r.activity.rate.filter((x) => x !== null);
       const avg = rates.reduce((a, b) => a + b, 0) / rates.length;
@@ -338,9 +348,13 @@ function render({ animate = false } = {}) {
       ? `Stronger blue hours are better times to post: they combine when ${name}'s audience is active with how well posts published then did.`
       : r.best.audience
         ? `Stronger blue hours are when ${name}'s audience is most active, so a new post is seen by the most people.`
-        : `Stronger blue hours are when ${name}'s posts did best compared with its other posts.`;
+        : data.audience
+          ? `Stronger blue hours are when the same people did better on ${name} than they usually do.`
+          : `Stronger blue hours are when ${name}'s posts did best compared with its other posts.`;
   } else if (perf) {
-    heatDesc = `How posts published in each hour ranked on ${metricNoun}: the share of other posts they beat, on average. Blue hours beat the typical 50%, pink hours fall short.`;
+    heatDesc = data.audience
+      ? `How posts published in each hour did on ${metricNoun} compared with what the same poster usually gets, so an hour isn't credited for who happens to post in it. 50% is as usual; blue hours did better, pink hours worse.`
+      : `How posts published in each hour ranked on ${metricNoun}: the share of other posts they beat, on average. Blue hours beat the typical 50%, pink hours fall short.`;
   } else {
     heatDesc = `How many ${activityLabel.replace(' per hour', '')} appear in each hour of the week. Stronger blue is busier.`;
   }
@@ -366,7 +380,7 @@ function render({ animate = false } = {}) {
       if (bestMode) {
         const lines = [head, `Best-time score ${Math.round(v)} of 100`];
         if (r.best.audience && r.activity.rate[slot] !== null) lines.push(`${fmtNum(r.activity.rate[slot])} ${activityLabel}`);
-        if (r.best.performance) lines.push(`Posts beat ${fmtPct(r.grid.score[slot])} of others (${r.grid.rawCounts[slot]} here)`);
+        if (r.best.performance) lines.push(data.audience ? `Posts did ${vsUsual(r.grid.score[slot])} (${r.grid.rawCounts[slot]} here)` : `Posts beat ${fmtPct(r.grid.score[slot])} of others (${r.grid.rawCounts[slot]} here)`);
         return lines;
       }
       if (perf) {
@@ -472,7 +486,7 @@ function render({ animate = false } = {}) {
   const methodPanel = panel('How this was worked out', null,
     h('div', { class: 'notes' },
       h('p', {}, data.method),
-      h('p', {}, 'The best-time score blends two things: when the audience is active, and how well posts published at each hour did. Each post is ranked against the others (a post that beat 90% of them scores 90%), and each hour borrows from the same hour on other days, so one viral post can only move it so far. How posts did only counts when posts from different days agree on which hours win; otherwise the score follows the audience.'),
+      h('p', {}, 'The best-time score blends two things: when the audience is active, and how well posts published at each hour did. Each post is ranked against the others (a post that beat 90% of them scores 90%) and, in a community, compared with what the same poster usually gets, so an hour isn’t credited just because a popular regular posts then. Each hour borrows from the same hour on other days, so one viral post can only move it so far. How posts did only counts when the pattern holds on different days and beats what chance produces; otherwise the score follows the audience, because more people online gives a new post more chances to be seen and upvoted.'),
       h('p', {}, h('a', { href: 'method.html' }, 'Read the full method')),
       data.sourceCredit ? h('p', {}, 'Data: ', h('a', { href: data.sourceCredit.url, target: '_blank', rel: 'noopener noreferrer' }, data.sourceCredit.label), `, read ${new Date(data.snapshot?.fetchedAt ?? Date.now()).toLocaleString()}.`) : null));
   const phrasePanel = phraseSizes.length ? lower.shift() : null;
@@ -531,15 +545,14 @@ function groupTable(title, desc, colName, rows, metricLabel) {
 /** Plain-language verdict on whether posts did consistently better at some hours (see scoreSlots). */
 /** trust: how far the consistency check is above this sample's chance level (analysis.trustOf). */
 function reliabilityNote(trust, audience) {
-  if (trust >= 1 / 3) return 'Posts from different days agree on which hours do best, so the pattern looks real.';
-  if (trust > 0) {
-    return audience
-      ? 'Posts from different days only partly agree on which hours do best, so how posts did counts for less here than when the audience is around.'
-      : 'Posts from different days only partly agree on which hours do best, so treat these times as a rough guide.';
+  if (audience) {
+    if (trust >= 1 / 3) return 'The same people did better at these hours than at their other hours, on different days, so the pattern looks real.';
+    if (trust > 0) return 'The same people only partly did better at these hours, so how posts did counts for less here than when the audience is around.';
+    return 'No hour reliably did better for the same poster: the hours that look strong are mostly when popular regulars post. These times follow when the audience is most active, which gives a new post the most people to see and upvote it.';
   }
-  return audience
-    ? 'Posts didn’t do consistently better at any particular hour, so these times follow when the audience is active.'
-    : 'Posts didn’t do consistently better at any particular hour, so there is no clear best time yet. Treat these as a rough guide.';
+  if (trust >= 1 / 3) return 'Posts from different days agree on which hours do best, so the pattern looks real.';
+  if (trust > 0) return 'Posts from different days only partly agree on which hours do best, so treat these times as a rough guide.';
+  return 'Posts didn’t do consistently better at any particular hour, so there is no clear best time yet. Treat these as a rough guide.';
 }
 
 function argmax(values) {

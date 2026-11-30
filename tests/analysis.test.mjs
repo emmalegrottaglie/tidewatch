@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  trustOf,
+  trustOf, withinAuthor,
   dayHour, slotOf, median, smoothRing, exposureHours, scoreSlots, activityRate,
   rankSlots, bestPerDay, phrases, groupBy, analyze, metricValue, hourLabel, tokenize, gridToCSV, percentileRanks,
   bestTimes, collapseGrid, MAX_PERFORMANCE_WEIGHT,
@@ -196,6 +196,42 @@ test('reliability is high when the same hours win on different days and low for 
   const n = scoreSlots(noise, { timeZone: 'UTC', metric: 'likes' });
   assert.ok(r.reliability > 0.7, `real ${r.reliability}`);
   assert.ok(n.reliability < 0.4, `noise ${n.reliability}`);
+});
+
+test("withinAuthor measures each post against its author's usual rank", () => {
+  // a: 0.9 and 0.7 (mean 0.8, shrunk by 2 pseudo-posts at 0.5 to 0.65); b: one post; null: untouched.
+  const out = withinAuthor([0.9, 0.7, 0.2, 0.4], ['a', 'a', 'b', null]);
+  assert.ok(Math.abs(out[0] - (0.9 - 0.65 + 0.5)) < 1e-9);
+  assert.ok(Math.abs(out[1] - (0.7 - 0.65 + 0.5)) < 1e-9);
+  assert.ok(Math.abs(out[2] - (0.2 - 0.4 + 0.5)) < 1e-9); // (0.2 + 1) / 3 = 0.4
+  assert.equal(out[3], 0.4);
+  // One account's own posts: every rank shifts by the same amount, so the hour pattern is kept.
+  const one = withinAuthor([0.1, 0.5, 0.9], ['me', 'me', 'me']);
+  assert.ok(Math.abs((one[2] - one[0]) - 0.8) < 1e-9);
+});
+
+test("a regular's posting habit is not mistaken for a good hour, but a real hour effect still is", () => {
+  let seed = 5;
+  const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const habit = [], real = [];
+  for (let week = 0; week < 4; week++) {
+    for (let day = 0; day < 7; day++) {
+      // Habit: a popular regular always posts at 20h, a less popular one at 8h; hour itself does nothing.
+      habit.push(post(at(day, 20, week), Math.round(60 * (0.5 + random())), { author: 'popular' }));
+      habit.push(post(at(day, 8, week), Math.round(10 * (0.5 + random())), { author: 'quiet' }));
+      for (let i = 0; i < 6; i++) habit.push(post(at(day, (i * 4 + 2) % 24, week), Math.round(30 * random()), { author: `u${week}-${day}-${i}` }));
+      // Real effect: the same two people post at many hours and both do better in the evening.
+      for (let hour = 0; hour < 24; hour += 3) {
+        for (const [name, base] of [['popular', 60], ['quiet', 10]]) {
+          real.push(post(at(day, hour, week), Math.round(base * (hour >= 18 ? 2 : 1) * (0.5 + random())), { author: name }));
+        }
+      }
+    }
+  }
+  const opts = { timeZone: 'UTC', metric: 'likes' };
+  assert.ok(trustOf(scoreSlots(habit, { ...opts, byAuthor: false })) > 0.3, 'raw ranks credit the habit');
+  assert.equal(trustOf(scoreSlots(habit, opts)), 0, 'within-author ranks do not');
+  assert.ok(trustOf(scoreSlots(real, opts)) > 0.3, 'a real hour effect survives');
 });
 
 test('the permutation test sets a noise bar, so only a pattern above chance earns trust', () => {

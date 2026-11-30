@@ -150,8 +150,9 @@ async function readAll() {
 function confidence(r) {
   if (r.lowSample) return 'Low: few posts to go on';
   if (r.basis !== 'best') return 'Follows when people are active';
-  // trust is the consistency check's distance above what chance gives for this many posts.
-  if (r.trust >= 1 / 3) return 'High: a clear pattern';
+  // trust: how far "the same posters do better at these hours" clears what chance gives for this
+  // many posts. Without it the hours follow when the audience is active.
+  if (r.trust >= 1 / 3) return 'High: same posters do better then';
   if (r.trust > 0) return 'Medium';
   return 'Follows when people are active';
 }
@@ -257,7 +258,7 @@ function heatPanel(analyzed, plan, now) {
     const planned = new Set(plan.filter((e) => e.name === name).map((e) => e.slot));
     const ranks = new Map(rankSlots(scores, 3).map((s, i) => [s.slot, i + 1]));
     desc.textContent = r.basis === 'best'
-      ? `Every hour of the week for r/${name}, from its best-time score (when its audience is active and how well posts published then did). The stronger the blue, the better; #1 to #3 are its strongest hours and ringed hours are in your plan.`
+      ? `Every hour of the week for r/${name}, from its best-time score: when its audience is active, plus how much better the same people did when posting then, where that holds up. The stronger the blue, the better; #1 to #3 are its strongest hours and ringed hours are in your plan.`
       : `Every hour of the week for r/${name}, from when it is most active. The stronger the blue, the busier; ringed hours are in your plan.`;
     renderHeatmap(host, {
       values: scores,

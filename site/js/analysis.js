@@ -113,6 +113,28 @@ export function percentileRanks(values) {
   return ranks;
 }
 
+const authorOf = (p) => (p.author && p.author !== '[deleted]' ? p.author : null);
+
+/**
+ * Ranks measured against each author's own usual result: rank − (author's average rank, shrunk
+ * toward 0.5 by `shrink` imaginary posts) + 0.5.
+ *
+ * In communities where a few regulars make most of the posts, an hour can look good only because
+ * a popular regular habitually posts then, and the split-half check can't tell (the same regular
+ * posts at that hour every day). Comparing each post with its own author's usual result asks the
+ * question a poster cares about: does the same person do better at this hour than at others? An
+ * author who always posts at one hour adds nothing either way. Posts with no known author keep
+ * their rank, and a single-author dataset (one account's own posts) only shifts by a constant.
+ */
+export function withinAuthor(ranks, authors, shrink = 2) {
+  const sum = new Map(), n = new Map();
+  authors.forEach((a, i) => { if (a) { sum.set(a, (sum.get(a) || 0) + ranks[i]); n.set(a, (n.get(a) || 0) + 1); } });
+  return ranks.map((r, i) => {
+    const a = authors[i];
+    return a ? r - (sum.get(a) + shrink * 0.5) / (n.get(a) + shrink) + 0.5 : r;
+  });
+}
+
 /**
  * Weekly grid of average ranks, each slot pooled toward its hour of day.
  *
@@ -151,10 +173,13 @@ export function correlation(xs, ys) {
  *    read: 0.9 means it beat 90% of them. Ranks are graded (a huge post beats
  *    more than a decent one) but bounded, so one viral post can't decide the
  *    answer, and they work the same whether typical posts get 1 like or 10,000.
+ *    With `byAuthor` (the default) each rank is then measured against its
+ *    author's usual rank (see withinAuthor), so regulars' habits don't count as
+ *    an effect of the hour.
  * 2. Ranks and post counts are summed per slot, smoothed over neighbouring
  *    hours and pooled toward the same hour on other days (see pooledGrid).
  * 3. `score` is the resulting average as a percentage: 50 is a typical hour,
- *    65 means posts published then beat 65% of posts on average.
+ *    65 means posts published then ranked 15 points above their authors' usual.
  * 4. `reliability` says whether the pattern is real: posts are split into two
  *    halves by calendar day, each half is scored separately, and the two grids
  *    are compared (averaged over three different splits). If good hours were
@@ -167,12 +192,13 @@ export function correlation(xs, ys) {
  *    is kept. With 19 shuffles that is a one-sided 5% permutation test. Small
  *    samples reach 0.4 to 0.6 by chance, large ones about 0.3.
  */
-export function scoreSlots(posts, { timeZone, metric = 'engagement', prior = 3, pool = 8, permutations = 19 } = {}) {
+export function scoreSlots(posts, { timeZone, metric = 'engagement', prior = 3, pool = 8, permutations = 19, byAuthor = true } = {}) {
   const values = posts.map((p) => metricValue(p, metric));
   const empty = new Array(SLOTS).fill(0);
   const valid = posts.length >= 2 && values.some((v) => v !== values[0]);
   if (!valid) return { score: new Array(SLOTS).fill(null), counts: empty, rawCounts: empty.slice(), valid: false, reliability: 0, noiseLevel: 1 };
-  const ranks = percentileRanks(values);
+  const raw = percentileRanks(values);
+  const ranks = byAuthor ? withinAuthor(raw, posts.map(authorOf)) : raw;
   const slots = posts.map((p) => slotOf(p.createdAt, timeZone));
   const grid = pooledGrid(slots, ranks, { prior, pool });
   // Three ways of splitting calendar days in half (by day number mod 4: {0,1}|{2,3},
@@ -283,7 +309,7 @@ export function collapse(posts, { timeZone, metric = 'engagement', prior = 3, by
   const sums = new Array(size).fill(0);
   const counts = new Array(size).fill(0);
   if (posts.length < 2 || values.every((v) => v === values[0])) return { score: new Array(size).fill(null), counts };
-  const ranks = percentileRanks(values);
+  const ranks = withinAuthor(percentileRanks(values), posts.map(authorOf));
   posts.forEach((p, i) => {
     const { day, hour } = dayHour(p.createdAt, timeZone);
     const k = by === 'hour' ? hour : day;
