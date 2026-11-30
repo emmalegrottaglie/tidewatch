@@ -1,6 +1,7 @@
 // Posting planner page: reads several subreddits, then lays out a week of posts at their best hours.
 import { SOURCES } from './sources.js';
-import { analyze, DAYS, hourLabel, dayHour } from './analysis.js';
+import { analyze, DAYS, hourLabel, dayHour, rankSlots } from './analysis.js';
+import { renderHeatmap, legend } from './charts.js';
 import { buildSchedule, scheduleToCSV, scheduleToICS, parseSubreddits, redditLinks, MONDAY_FIRST } from './planner-core.js';
 import { h, timeZones, download, localZone, hour12 } from './ui.js';
 import { initTheme } from './theme.js';
@@ -10,6 +11,17 @@ initTheme();
 const MAX_SUBS = 25;
 const $ = (id) => document.getElementById(id);
 const hourText = (hr) => hourLabel(hr, { hour12 });
+const hourRange = (hr) => `${hourLabel(hr, { hour12, style: 'range' })} – ${hourLabel((hr + 1) % 24, { hour12, style: 'range' })}`;
+
+/**
+ * "r/traaansbiansAfterDark" with line-break chances between its words (lower case followed by
+ * upper case, or an underscore), so long names wrap at a word instead of running under the
+ * Post button or breaking mid-word.
+ */
+function subName(name) {
+  const parts = `r/${name}`.split(/(?<=[a-z0-9])(?=[A-Z])|(?<=_)/);
+  return parts.flatMap((part, i) => (i ? [h('wbr'), part] : [part]));
+}
 
 const state = {
   subs: [],
@@ -18,6 +30,7 @@ const state = {
   metric: 'upvotes',
   timeZone: localZone,
   controller: null,
+  heatSub: null, // subreddit shown in the heatmap at the bottom
 };
 
 /* ---------- form ---------- */
@@ -178,7 +191,7 @@ function render() {
           const l = redditLinks(e.name);
           return h('li', { class: e === upcoming ? 'next' : null },
             h('span', { class: 'time' }, hourText(e.hour)),
-            h('span', { class: 'sub' }, h('a', { href: l.open, target: '_blank', rel: 'noopener noreferrer' }, `r/${e.name}`),
+            h('span', { class: 'sub' }, h('a', { href: l.open, target: '_blank', rel: 'noopener noreferrer' }, subName(e.name)),
               h('span', { class: `strength ${e.strength.toLowerCase()}` }, e.strength),
               e === upcoming ? h('span', { class: 'next-tag' }, 'Next') : null),
             h('span', { class: 'links' },
@@ -192,7 +205,7 @@ function render() {
     const l = redditLinks(name);
     const members = data.profile.stats?.find((s) => s.label === 'Members')?.value ?? '—';
     return h('tr', {},
-      h('th', { scope: 'row' }, h('a', { href: l.open, target: '_blank', rel: 'noopener noreferrer' }, `r/${name}`)),
+      h('th', { scope: 'row' }, h('a', { href: l.open, target: '_blank', rel: 'noopener noreferrer' }, subName(name))),
       h('td', {}, r.top.slice(0, 3).map((s) => `${DAYS[s.day].slice(0, 3)} ${hourText(s.hour)}`).join(', ')),
       h('td', { class: 'num' }, members),
       h('td', { class: 'num' }, r.counts.eligible.toLocaleString()),
@@ -213,7 +226,49 @@ function render() {
         h('thead', {}, h('tr', {}, ['Subreddit', 'Best times', 'Members', 'Posts read', 'Confidence', ''].map((c, i) => h('th', { scope: 'col', class: i === 2 || i === 3 ? 'num' : null }, c)))),
         h('tbody', {}, summaryRows)))),
     failed.length ? h('div', { class: 'notice' }, h('strong', {}, 'Left out of the plan: '),
-      failed.map((f, i) => [i ? '; ' : '', `r/${f.name} (${f.error})`])) : null].filter(Boolean));
+      failed.map((f, i) => [i ? '; ' : '', `r/${f.name} (${f.error})`])) : null,
+    analyzed.length ? heatPanel(analyzed, plan, now) : null].filter(Boolean));
+  drawHeat?.();
+}
+
+/* ---------- weekly heatmap, one subreddit at a time ---------- */
+let drawHeat = null;
+function heatPanel(analyzed, plan, now) {
+  if (!analyzed.some((a) => a.name === state.heatSub)) state.heatSub = analyzed[0].name;
+  const host = h('div', { class: 'heat-container' });
+  const desc = h('p', {});
+  const picker = h('div', { class: 'segmented heat-picker', role: 'group', 'aria-label': 'Subreddit shown in the heatmap' },
+    analyzed.map((a) => h('button', { type: 'button', 'aria-pressed': String(a.name === state.heatSub), onclick: () => { state.heatSub = a.name; render(); } }, `r/${a.name}`)));
+  drawHeat = () => {
+    drawHeat = null;
+    const { name, r, scores } = analyzed.find((a) => a.name === state.heatSub);
+    const planned = new Set(plan.filter((e) => e.name === name).map((e) => e.slot));
+    const ranks = new Map(rankSlots(scores, 3).map((s, i) => [s.slot, i + 1]));
+    desc.textContent = r.basis === 'best'
+      ? `Every hour of the week for r/${name}, from its best-time score (when its audience is active and how well posts published then did). The stronger the blue, the better; #1 to #3 are its strongest hours and ringed hours are in your plan.`
+      : `Every hour of the week for r/${name}, from when it is most active. The stronger the blue, the busier; ringed hours are in your plan.`;
+    renderHeatmap(host, {
+      values: scores,
+      ranks,
+      now,
+      dayNames: DAYS,
+      hourLabel: hourText,
+      label: `Heatmap of the best times to post on r/${name} by day and hour`,
+      tipLines: (slot) => {
+        const d = Math.floor(slot / 24), hr = slot % 24, v = scores[slot];
+        return [
+          `${DAYS[d]} ${hourRange(hr)}${ranks.get(slot) ? ` · #${ranks.get(slot)}` : ''}${slot === now.day * 24 + now.hour ? ' (now)' : d === now.day ? ' (today)' : ''}`,
+          v === null ? 'No data for this hour' : `Score ${Math.round(v)} of 100`,
+          planned.has(slot) ? 'In your plan' : '',
+        ].filter(Boolean);
+      },
+    });
+    for (const slot of planned) host.querySelector(`.cell[data-slot="${slot}"]`)?.classList.add('planned');
+  };
+  return h('section', { class: 'panel planner-heat' },
+    h('div', { class: 'panel-head' }, h('h3', {}, 'Best hours of the week'), desc, picker),
+    host,
+    h('div', { class: 'panel-foot' }, legend('Weaker', 'Best'), h('span', { class: 'planned-key' }, h('i', { 'aria-hidden': 'true' }), 'In your plan'), h('span', {}, `Time zone: ${state.timeZone}`)));
 }
 
 async function copyLink(button) {

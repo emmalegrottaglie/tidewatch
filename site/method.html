@@ -51,7 +51,7 @@
       <p>Why Reddit uses an archive: since 2026, reddit.com refuses requests from signed-out browsers and sends no cross-origin headers, so no static website can read it directly. Arctic Shift records each post seconds after it appears and reads it again about 36 hours later, updating its upvotes and comment count. Tidewatch only scores posts older than two days, so every score comes from that second reading.</p>
       <p>Tidewatch reads the last 28 days of a subreddit, or up to 90 days for quieter ones, so that every hour of the week has enough posts to compare.</p>
       <p>Very busy subreddits publish more posts than can be read in one go. For those, Tidewatch reads one page of posts every two hours across four weeks and says so on the results.</p>
-      <p>Popular subreddits are also read once a day by a scheduled job and saved with the site, so they open instantly. The results say when that copy was made and offer to read the subreddit live instead.</p>
+      <p>Popular subreddits are also read about once a day by a scheduled job and saved with the site, so they open instantly. The results say when that copy was made and offer to read the subreddit live instead. Other subreddits are read live, then kept in your browser for 12 hours so opening them again is instant.</p>
       <h3>The Bluesky benchmark</h3>
       <p>No public API lists every post on Bluesky with its likes, so Tidewatch measures it. Every hour, a scheduled job listens to Bluesky's public firehose for five minutes, counts every new post that isn't a reply, and keeps a random sample of 100. Two days later it reads those posts again through the public Bluesky API to get their final likes, reposts, replies and quotes. Over a few weeks every hour of the week is sampled on several days, and the last 28 days are kept. Posts are grouped by the first language their author set.</p>
       <p>It answers a different question from analyzing one account: when posts from everyone tend to do well. Your own audience may keep different hours, so analyze your account too.</p>
@@ -76,6 +76,13 @@
       </ol>
       <p>The activity view counts events per hour instead (comments for Reddit, published posts elsewhere), divided by how many times each hour of the week appears in the period read, so a window with two Tuesdays and one Wednesday doesn't make Tuesday look twice as busy. Each hour also borrows one hour's worth of its time of day's average, so a single busy thread can't make an hour look like the week's peak.</p>
       <p>When fewer than 15 posts can be scored, how posts did is left out of the best-time score.</p>
+
+      <h2>How well it works</h2>
+      <p>To check that the best hours aren't a story told after the fact, Tidewatch is tested on posts it hasn't seen. Each saved subreddit is split by time: the older posts are used to find the best hours, and the newest posts check them. On 12 subreddits in November 2026, posts published in the 18 best hours of the week beat 54% of the other new posts on average, where any hour gets 50%. That is well above chance (4.7 times the noise level).</p>
+      <p>Other ways of picking hours were tested the same way: how posts did alone, counting where the most upvoted posts were created (the approach other best-time tools describe), and posting an hour or more ahead of the busiest time. None did reliably better, so the score stayed as it is. Timing gives a real but modest edge, the hour of day matters much more than the day of the week, and what you post matters more than when. The test is in the project's code (<code>scripts/backtest-best-times.mjs</code>) for anyone to rerun.</p>
+
+      <h2>The planner</h2>
+      <p>The <a href="planner.html">Planner</a> runs the same analysis for a list of subreddits and lays out a week: each subreddit gets its strongest hours, no more than one post a day each, and never two subreddits in the same hour. A heatmap under the plan shows each subreddit's whole week, with its planned hours ringed.</p>
 
       <h2>What it can't tell you</h2>
       <p>These are patterns in past posts, not a promise. A good hour for a community is partly a good hour because people already post then; what you post matters more than when. Small accounts produce noisy results, and the page warns when the sample is small. Counts on federated platforms (Mastodon, Lemmy) only include what the server you query has heard about.</p>

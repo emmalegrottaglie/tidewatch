@@ -467,7 +467,7 @@ details.table-view[open] > .table-scroll { animation: fade var(--motion-150) var
 .planner-head { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: end; justify-content: space-between; border-top: 2px solid var(--ink); padding-top: 24px; }
 .planner-head p { color: var(--ink-2); max-width: 70ch; margin-top: 6px; }
 .planner-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.plan-week { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.plan-week { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
 .plan-day { background: var(--card); border: 1px solid var(--rule); border-radius: var(--radius-m); padding: 14px 16px; }
 .plan-day.today { border-color: var(--accent-strong); box-shadow: inset 0 3px 0 var(--flag-pink); }
 .plan-day h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
@@ -476,7 +476,8 @@ details.table-view[open] > .table-scroll { animation: fade var(--motion-150) var
 .plan-list li:first-child { border-top: 0; }
 .plan-list .time { font-weight: 600; white-space: nowrap; }
 .plan-list .sub { min-width: 0; overflow-wrap: break-word; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
-.plan-list .sub a { color: var(--ink); font-weight: 500; }
+/* Names wrap at the <wbr> word breaks planner.js adds; overflow-wrap is the fallback for one long word. */
+.plan-list .sub a { color: var(--ink); font-weight: 500; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .plan-list .links { display: flex; gap: 10px; font-size: 0.9rem; white-space: nowrap; }
 .plan-list .post-link { font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--flag-blue); color: #1e283f; text-decoration: none; }
 .plan-list .post-link:hover { background: var(--flag-pink); }
@@ -492,3 +493,10 @@ details.table-view[open] > .table-scroll { animation: fade var(--motion-150) var
   .progress-list li { grid-template-columns: 1fr 80px; }
   .progress-list .status { grid-column: 1 / -1; }
 }
+
+/* Planner heatmap: one subreddit at a time, planned hours ringed. */
+.planner-heat .heat-picker { margin-top: 4px; }
+.heatmap .cell.planned { box-shadow: inset 0 0 0 2px var(--card), inset 0 0 0 4px var(--ink); }
+.heatmap .cell.planned.now { box-shadow: inset 0 0 0 2px var(--card), inset 0 0 0 4px var(--ink), 0 0 0 2px var(--accent-strong); }
+.planned-key { display: inline-flex; align-items: center; gap: 6px; }
+.planned-key i { width: 18px; height: 12px; border-radius: 2px; background: var(--s3); box-shadow: inset 0 0 0 1px var(--card), inset 0 0 0 3px var(--ink); }

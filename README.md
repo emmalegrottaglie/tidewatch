@@ -3,7 +3,8 @@
 Find the best time to post in any community or on any account. Tidewatch reads recent posts from a
 subreddit, a Bluesky or Mastodon account, a Mastodon hashtag, a Lemmy community or Hacker News, works
 out which hours of the week those posts did best, and shows it as a heatmap, hourly and daily
-charts, ranked recommendations, top sites, flair or hashtags, common phrases and top posts.
+charts, ranked recommendations, top sites, flair or hashtags, common phrases and top posts. The
+[Planner](#posting-planner) does the same for a whole list of subreddits and lays out a week of posts.
 
 It is a free, open-source alternative to hosted "best time to post" tools. There is no server: the
 site is static HTML, CSS and JavaScript, requests go from your browser straight to the platform's
@@ -57,14 +58,35 @@ the audience is active with how well posts published at each hour did.
    above 0.25; otherwise the score follows the audience.
 
 "How posts did" (average rank, 50% = typical hour) and the raw activity view remain available as
-toggles.
+toggles. Today and the current hour, in the chosen time zone, are marked on the charts.
+
+### How well it works
+
+[`scripts/backtest-best-times.mjs`](scripts/backtest-best-times.mjs) checks the best hours against
+posts the method hasn't seen: each saved subreddit is split by time (the oldest 60%, 70% and 80% of
+posts train the method, the newest posts test it), and the result is the average percentile rank of
+test posts published in the 18 best hours of the week. Any hour averages 0.5.
+
+On 12 subreddit snapshots (November 2026, upvotes), posts in the best-time score's top hours beat
+54% of the other test posts on average, against 50% for random hours (4.7 times the noise level).
+Alternatives tried, including performance alone, more pooling, a 1 to 4 hour lead on audience
+activity, hour of day only, and counting where the top 10% of posts were created (the method
+tools like Reddit Timer describe), all landed within noise of it (paired t below 1.4 across 12
+subreddits), so the score was left as it is. Audience activity alone does worst. The takeaway for
+users: timing gives a real but modest edge, the hour matters far more than the day, and what is
+posted matters more than when.
+
+```sh
+node scripts/backtest-best-times.mjs site/data/reddit --metric upvotes --top 18
+```
 
 The full explanation is on the site's [How it works](site/method.html) page, and the code is in
 [`site/js/analysis.js`](site/js/analysis.js).
 
 ## Data pipeline
 
-`.github/workflows/pipeline.yml` runs every hour:
+`.github/workflows/pipeline.yml` is scheduled every hour (GitHub usually starts it every 7 to 12
+hours in practice, which is why snapshots refresh once they are 20 hours old):
 
 1. **Bluesky benchmark** ([`scripts/bluesky-benchmark.mjs`](scripts/bluesky-benchmark.mjs)). Listens to
    [Jetstream](https://github.com/bluesky-social/jetstream) for five minutes, counts every new
@@ -75,8 +97,10 @@ The full explanation is on the site's [How it works](site/method.html) page, and
    analyzer, using the same scoring as everything else.
 2. **Reddit snapshots** ([`scripts/reddit-snapshots.mjs`](scripts/reddit-snapshots.mjs)). Refreshes
    any subreddit in [`scripts/reddit-subreddits.txt`](scripts/reddit-subreddits.txt) whose snapshot is
-   older than 20 hours, using the same code the browser runs. The analyzer loads a snapshot when one
-   exists and is under three days old, and offers to read the subreddit live instead.
+   older than 20 hours, using the same code the browser runs. The analyzer and the planner load a
+   snapshot when one exists and is under three days old, and offer to read the subreddit live
+   instead. Subreddits without a snapshot are read live once and kept in the browser (IndexedDB)
+   for 12 hours.
 
 Results are force-pushed to the `data` branch as a single commit (so history doesn't grow), and
 the Pages workflow copies its `public/` folder into the site as `data/`. The `state/` folder (posts
@@ -90,6 +114,17 @@ node scripts/reddit-snapshots.mjs ./data --only analog
 ```
 
 Copy `./data/public` to `site/data` to see the results in a local server.
+
+## Posting planner
+
+The [Planner](site/planner.html) takes up to 25 subreddits, reads each one (snapshots and browser
+copies all at once, the archive one subreddit at a time), and lays out a week of posts: each
+subreddit gets up to the chosen number of posts a week at its strongest hours, at most one a day,
+and no two subreddits share an hour. Every post has a link to Reddit's submit page and the
+subreddit's rules. The plan downloads as a spreadsheet (CSV) or as weekly calendar reminders
+(`.ics` in the chosen time zone), and the page link rebuilds it. Below the plan, a weekly heatmap
+shows each subreddit's best-time score with its top three hours and the planned hours ringed. The
+scheduling and file formats are in [`site/js/planner-core.js`](site/js/planner-core.js), with tests.
 
 ## Other tools
 
@@ -128,15 +163,18 @@ them.
 
 ```
 site/
-  index.html, tools.html, method.html
+  index.html, planner.html, tools.html, method.html
   css/main.css          design tokens, layout, motion
   js/analysis.js        scoring (pure, tested)
   js/sources.js         one adapter per platform
   js/importer.js        CSV/JSON/X archive/Reddit listing import
   js/charts.js          heatmap, hourly area chart, daily bars
   js/app.js             analyzer page
+  js/planner.js         planner page
+  js/planner-core.js    planner schedule, spreadsheet and calendar (pure, tested)
+  js/ui.js              DOM, time-zone and download helpers shared by the pages
   js/tools.js           counters, UTM builder, font styles
-scripts/                data pipeline (Bluesky benchmark, Reddit snapshots)
+scripts/                data pipeline (Bluesky benchmark, Reddit snapshots) and the backtest
 tests/                  node --test suites and a live smoke test
 ```
 
