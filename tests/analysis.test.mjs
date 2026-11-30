@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  trustOf,
   dayHour, slotOf, median, smoothRing, exposureHours, scoreSlots, activityRate,
   rankSlots, bestPerDay, phrases, groupBy, analyze, metricValue, hourLabel, tokenize, gridToCSV, percentileRanks,
   bestTimes, collapseGrid, MAX_PERFORMANCE_WEIGHT,
@@ -195,6 +196,27 @@ test('reliability is high when the same hours win on different days and low for 
   const n = scoreSlots(noise, { timeZone: 'UTC', metric: 'likes' });
   assert.ok(r.reliability > 0.7, `real ${r.reliability}`);
   assert.ok(n.reliability < 0.4, `noise ${n.reliability}`);
+});
+
+test('the permutation test sets a noise bar, so only a pattern above chance earns trust', () => {
+  let seed = 11;
+  const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const real = [], noise = [];
+  for (let week = 0; week < 3; week++) {
+    for (let day = 0; day < 7; day++) {
+      for (let hour = 0; hour < 24; hour += 3) {
+        real.push(post(at(day, hour, week), Math.round((hour >= 18 ? 50 : 10) * (0.5 + random()))));
+        noise.push(post(at(day, hour, week), Math.round(30 * random())));
+      }
+    }
+  }
+  const r = scoreSlots(real, { timeZone: 'UTC', metric: 'likes' });
+  const n = scoreSlots(noise, { timeZone: 'UTC', metric: 'likes' });
+  assert.ok(n.noiseLevel > 0 && n.noiseLevel < 1, `noise bar ${n.noiseLevel}`);
+  assert.equal(trustOf(n) <= 0.1, true, `noise trust ${trustOf(n)}`);
+  assert.ok(trustOf(r) > 0.5, `real trust ${trustOf(r)}`);
+  // Same posts, same answer: the shuffles are seeded.
+  assert.equal(scoreSlots(noise, { timeZone: 'UTC', metric: 'likes' }).noiseLevel, n.noiseLevel);
 });
 
 test('a thinly posted slot follows its hour of day instead of one lucky post', () => {

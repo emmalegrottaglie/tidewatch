@@ -63,7 +63,7 @@
         <li><strong>When the audience is active</strong>: comments per hour on Reddit, or how many posts go up in a community, hashtag or on Hacker News. More people around means more people see a new post.</li>
         <li><strong>How posts did</strong>: how well posts published at each hour ranked against the others (explained below).</li>
       </ul>
-      <p>How posts did only gets a say when the pattern is real. Tidewatch splits the posts into two halves by calendar day, scores each half on its own and checks whether the halves agree on which hours win, using three different splits. Pure chance rarely gets past 0.35 on this check, so only agreement above 0.25 counts, and post performance never makes up more than 60% of the score. When posts didn't do consistently better at any hour, the score follows the audience, and the page says so.</p>
+      <p>How posts did only gets a say when the pattern is real. Tidewatch splits the posts into two halves by calendar day, scores each half on its own and checks whether the halves agree on which hours win, using three different splits. To see how much agreement chance alone can produce, the same check is run 19 times with the posts’ scores shuffled between hours; only agreement above the best of those shuffles counts (and never less than 0.25). A small subreddit needs a clearer pattern than a busy one, because a few posts can line up by luck, and post performance never makes up more than 60% of the score. When posts didn't do consistently better at any hour, the score follows the audience, and the page says so.</p>
       <p>For a single account (Bluesky, Mastodon or Hacker News users, and imported files) there is no audience signal: the times an account posts are its owner's habit, not when followers are around. There the score comes from how posts did alone, with the same consistency check reported.</p>
 
       <h2>How posts did, hour by hour</h2>
@@ -78,7 +78,7 @@
       <p>When fewer than 15 posts can be scored, how posts did is left out of the best-time score.</p>
 
       <h2>How well it works</h2>
-      <p>To check that the best hours aren't a story told after the fact, Tidewatch is tested on posts it hasn't seen. Each saved subreddit is split by time: the older posts are used to find the best hours, and the newest posts check them. On 12 subreddits in November 2026, posts published in the 18 best hours of the week beat 54% of the other new posts on average, where any hour gets 50%. That is well above chance (4.7 times the noise level).</p>
+      <p>To check that the best hours aren't a story told after the fact, Tidewatch is tested on posts it hasn't seen. Each saved subreddit is split by time: the older posts are used to find the best hours, and the newest posts check them. On 12 subreddits in November 2026, posts published in the 18 best hours of the week beat 54% of the other new posts on average, where any hour gets 50%. That is well above chance (4.5 times the noise level).</p>
       <p>Other ways of picking hours were tested the same way: how posts did alone, counting where the most upvoted posts were created (the approach other best-time tools describe), and posting an hour or more ahead of the busiest time. None did reliably better, so the score stayed as it is. Timing gives a real but modest edge, the hour of day matters much more than the day of the week, and what you post matters more than when. The test is in the project's code (<code>scripts/backtest-best-times.mjs</code>) for anyone to rerun.</p>
 
       <h2>The planner</h2>

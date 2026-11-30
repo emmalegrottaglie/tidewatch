@@ -51,11 +51,13 @@ the audience is active with how well posts published at each hour did.
    smoothed with neighbouring hours, and pooled toward the same hour on the other days (eight
    imaginary posts at the hour-of-day average, which is itself shrunk toward 50%).
 4. A consistency check splits the posts into two halves by calendar day (three different splits),
-   scores each half and correlates them. Pure noise rarely scores above 0.35.
+   scores each half and correlates them. The same check is run 19 times on the posts with their
+   scores shuffled between hours, and the highest of those scores is the noise bar for this sample
+   (never below 0.25): small samples can look consistent by chance, so they need a higher bar.
 5. The best-time score mixes rescaled audience activity (comments or posts per hour, only where it
    describes the community rather than one account's posting habit) with rescaled performance.
    Performance gets up to 60% of the weight, in proportion to how far the consistency check is
-   above 0.25; otherwise the score follows the audience.
+   above the noise bar; otherwise the score follows the audience.
 
 "How posts did" (average rank, 50% = typical hour) and the raw activity view remain available as
 toggles. Today and the current hour, in the chosen time zone, are marked on the charts.
@@ -68,7 +70,7 @@ posts train the method, the newest posts test it), and the result is the average
 test posts published in the 18 best hours of the week. Any hour averages 0.5.
 
 On 12 subreddit snapshots (November 2026, upvotes), posts in the best-time score's top hours beat
-54% of the other test posts on average, against 50% for random hours (4.7 times the noise level).
+54% of the other test posts on average, against 50% for random hours (4.5 times the noise level).
 Alternatives tried, including performance alone, more pooling, a 1 to 4 hour lead on audience
 activity, hour of day only, and counting where the top 10% of posts were created (the method
 tools like Reddit Timer describe), all landed within noise of it (paired t below 1.4 across 12

@@ -150,9 +150,21 @@ async function readAll() {
 function confidence(r) {
   if (r.lowSample) return 'Low: few posts to go on';
   if (r.basis !== 'best') return 'Follows when people are active';
-  if (r.reliability >= 0.5) return 'High: a clear pattern';
-  if (r.reliability >= 0.25) return 'Medium';
+  // trust is the consistency check's distance above what chance gives for this many posts.
+  if (r.trust >= 1 / 3) return 'High: a clear pattern';
+  if (r.trust > 0) return 'Medium';
   return 'Follows when people are active';
+}
+
+// Analyses are kept per subreddit read and settings, so switching the heatmap's subreddit redraws
+// without re-scoring every subreddit (the permutation test makes each analysis take ~70 ms).
+const analyses = new WeakMap(); // data -> Map(settings key -> result)
+function analyzeOnce(data) {
+  const key = `${state.timeZone}|${state.metric}`;
+  let byKey = analyses.get(data);
+  if (!byKey) analyses.set(data, (byKey = new Map()));
+  if (!byKey.has(key)) byKey.set(key, analyze(data, { timeZone: state.timeZone, metric: state.metric, minAgeHours: data.minAgeHours ?? 24 }));
+  return byKey.get(key);
 }
 
 function render() {
@@ -162,7 +174,7 @@ function render() {
     const read = state.reads.get(name.toLowerCase());
     if (!read) continue;
     if (read.error) { failed.push(read); continue; }
-    const r = analyze(read.data, { timeZone: state.timeZone, metric: state.metric, minAgeHours: read.data.minAgeHours ?? 24 });
+    const r = analyzeOnce(read.data);
     if (r.basis === 'none') { failed.push({ name: read.name, error: 'Not enough posts to find a pattern.' }); continue; }
     analyzed.push({ name: read.name, data: read.data, r, scores: r.rankingScores });
   }

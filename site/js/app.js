@@ -305,7 +305,7 @@ function render({ animate = false } = {}) {
   }
   const notes = [...(data.notes || [])];
   if (r.lowSample) notes.push(`Only ${r.counts.eligible} posts could be scored, so ${r.best?.audience ? 'these times follow when the audience is active' : 'treat these times as a rough guide'}.`);
-  else if (r.best?.performance) notes.push(reliabilityNote(r.reliability, r.best.audience));
+  else if (r.best?.performance) notes.push(reliabilityNote(r.trust, r.best.audience));
   const minAge = data.minAgeHours ?? 24;
   if (minAge > 0 && r.counts.fetched > r.counts.eligible) notes.push(`Posts from the last ${minAge === 24 ? '24 hours' : `${minAge / 24} days`} are still collecting interactions, so they are left out of the scores.`);
   const noteNodes = notes.map((n) => h('p', {}, n));
@@ -529,9 +529,10 @@ function groupTable(title, desc, colName, rows, metricLabel) {
 }
 
 /** Plain-language verdict on whether posts did consistently better at some hours (see scoreSlots). */
-function reliabilityNote(reliability, audience) {
-  if (reliability >= 0.5) return 'Posts from different days agree on which hours do best, so the pattern looks real.';
-  if (reliability >= 0.25) {
+/** trust: how far the consistency check is above this sample's chance level (analysis.trustOf). */
+function reliabilityNote(trust, audience) {
+  if (trust >= 1 / 3) return 'Posts from different days agree on which hours do best, so the pattern looks real.';
+  if (trust > 0) {
     return audience
       ? 'Posts from different days only partly agree on which hours do best, so how posts did counts for less here than when the audience is around.'
       : 'Posts from different days only partly agree on which hours do best, so treat these times as a rough guide.';

@@ -161,28 +161,67 @@ export function correlation(xs, ys) {
  *    good by chance, the halves disagree. The correlation is
  *    stepped up to the full sample (Spearman-Brown) and floored at 0, so 1
  *    means the halves agree perfectly and 0 means no agreement at all.
+ * 5. `noiseLevel` is how high reliability gets by chance for this many posts at
+ *    these hours: the ranks are shuffled across posts `permutations` times
+ *    (keeping every post's hour and day) and the highest shuffled reliability
+ *    is kept. With 19 shuffles that is a one-sided 5% permutation test. Small
+ *    samples reach 0.4 to 0.6 by chance, large ones about 0.3.
  */
-export function scoreSlots(posts, { timeZone, metric = 'engagement', prior = 3, pool = 8 } = {}) {
+export function scoreSlots(posts, { timeZone, metric = 'engagement', prior = 3, pool = 8, permutations = 19 } = {}) {
   const values = posts.map((p) => metricValue(p, metric));
   const empty = new Array(SLOTS).fill(0);
   const valid = posts.length >= 2 && values.some((v) => v !== values[0]);
-  if (!valid) return { score: new Array(SLOTS).fill(null), counts: empty, rawCounts: empty.slice(), valid: false, reliability: 0 };
+  if (!valid) return { score: new Array(SLOTS).fill(null), counts: empty, rawCounts: empty.slice(), valid: false, reliability: 0, noiseLevel: 1 };
   const ranks = percentileRanks(values);
   const slots = posts.map((p) => slotOf(p.createdAt, timeZone));
   const grid = pooledGrid(slots, ranks, { prior, pool });
   // Three ways of splitting calendar days in half (by day number mod 4: {0,1}|{2,3},
   // {0,2}|{1,3}, {0,3}|{1,2}); one split alone agrees by chance too often.
   const group = posts.map((p) => Math.floor(p.createdAt / DAY_MS) % 4);
-  const splits = [[0, 1], [0, 2], [0, 3]].map((pair) => {
+  const halvesBySplit = [[0, 1], [0, 2], [0, 3]].map((pair) => {
     const halves = [[], []];
     group.forEach((g, i) => halves[pair.includes(g) ? 0 : 1].push(i));
-    if (!halves.every((idx) => idx.length >= 10)) return null;
-    const [a, b] = halves.map((idx) => pooledGrid(idx.map((i) => slots[i]), idx.map((i) => ranks[i]), { prior, pool }).score);
-    return correlation(a, b);
-  }).filter((r) => r !== null);
-  const r = splits.length ? splits.reduce((x, y) => x + y, 0) / splits.length : 0;
-  const reliability = r > 0 ? (2 * r) / (1 + r) : 0;
-  return { ...grid, valid: true, reliability };
+    return halves.every((idx) => idx.length >= 10) ? halves : null;
+  }).filter(Boolean);
+  const reliabilityOf = (rk) => {
+    const rs = halvesBySplit.map((halves) => {
+      const [a, b] = halves.map((idx) => pooledGrid(idx.map((i) => slots[i]), idx.map((i) => rk[i]), { prior, pool }).score);
+      return correlation(a, b);
+    });
+    const r = rs.length ? rs.reduce((x, y) => x + y, 0) / rs.length : 0;
+    return r > 0 ? (2 * r) / (1 + r) : 0;
+  };
+  const reliability = reliabilityOf(ranks);
+  // Seeded by the sample size so the same posts always give the same answer.
+  const random = seededRandom(posts.length);
+  let noiseLevel = 0;
+  for (let k = 0; k < permutations; k++) {
+    const shuffled = ranks.slice();
+    for (let i = shuffled.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
+    noiseLevel = Math.max(noiseLevel, reliabilityOf(shuffled));
+  }
+  return { ...grid, valid: true, reliability, noiseLevel: permutations ? noiseLevel : NOISE_FLOOR };
+}
+
+/** Small deterministic generator (mulberry32) for the permutation test. */
+function seededRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Lowest bar reliability must clear before performance counts, whatever the permutation test says. */
+export const NOISE_FLOOR = 0.25;
+
+/** How far reliability is above this sample's chance level: 0 at or below it, 1 at perfect agreement. */
+export function trustOf(grid) {
+  const bar = Math.max(NOISE_FLOOR, grid.noiseLevel ?? NOISE_FLOOR);
+  return bar >= 1 ? 0 : Math.min(1, Math.max(0, (grid.reliability - bar) / (1 - bar)));
 }
 
 /** Average a weekly grid (nulls skipped) into 24 hours of day or 7 weekdays. */
@@ -215,7 +254,7 @@ export const MAX_PERFORMANCE_WEIGHT = 0.6;
  *    activity describes the audience, not when it is one account's own posting schedule.
  *  - performance: how posts published then ranked (scoreSlots).
  * Performance gets up to MAX_PERFORMANCE_WEIGHT, scaled by how far its reliability is above
- * chance, so when posts don't do consistently better at any hour the score follows the
+ * this sample's chance level (trustOf: the permutation test in scoreSlots, never below 0.25), so when posts don't do consistently better at any hour the score follows the
  * audience, and when they clearly do it counts for more. With only one signal available, that signal is the score.
  */
 export function bestTimes(grid, activity, { audience = false, usePerformance = true } = {}) {
@@ -228,8 +267,7 @@ export function bestTimes(grid, activity, { audience = false, usePerformance = t
   }
   const P = usePerformance && grid.valid ? minMax(grid.score) : null;
   if (!A && !P) return null;
-  // Pure noise reaches a reliability of about 0.35 by chance, so only what is above 0.25 counts.
-  const trust = Math.min(1, Math.max(0, (grid.reliability - 0.25) / 0.75));
+  const trust = trustOf(grid);
   const weight = !A ? 1 : !P ? 0 : MAX_PERFORMANCE_WEIGHT * trust;
   const raw = new Array(SLOTS).fill(null).map((_, s) => {
     if (A && A[s] === null) return null;
@@ -417,6 +455,8 @@ export function analyze(data, { timeZone, metric = 'engagement', now = Date.now(
     grid,
     best,
     reliability: grid.reliability,
+    noiseLevel: grid.noiseLevel,
+    trust: trustOf(grid),
     byHour,
     byDay,
     activity,
