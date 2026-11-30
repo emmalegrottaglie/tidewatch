@@ -83,7 +83,10 @@ node scripts/backtest-best-times.mjs site/data/reddit --metric upvotes --top 18
 ```
 
 The full explanation is on the site's [How it works](site/method.html) page, and the code is in
-[`site/js/analysis.js`](site/js/analysis.js).
+[`site/js/analysis.js`](site/js/analysis.js). The methodology paper,
+[`docs/methodology.md`](docs/methodology.md), sets out each step with the research and standard
+statistical methods behind it, the evaluation, and the limitations; the source review it draws on is
+[`docs/research/posting-time-sources.md`](docs/research/posting-time-sources.md).
 
 ## Data pipeline
 
@@ -178,6 +181,7 @@ site/
   js/tools.js           counters, UTM builder, font styles
 scripts/                data pipeline (Bluesky benchmark, Reddit snapshots) and the backtest
 tests/                  node --test suites and a live smoke test
+docs/                   methodology paper and the source review behind it
 ```
 
 ## Credits
