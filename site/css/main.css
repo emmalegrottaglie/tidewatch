@@ -318,6 +318,9 @@ table.data th button[aria-sort]::after { content: " ↓"; }
 .empty-state { padding: 8px 0 72px; display: grid; gap: 28px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
 .empty-state h3 { margin-bottom: 6px; }
 .empty-state p { color: var(--ink-2); }
+.different { max-width: 72ch; padding: 0 0 80px; display: grid; gap: 14px; }
+.different h2 { margin-bottom: 4px; }
+.different p { color: var(--ink-2); }
 
 /* ---------- prose pages ---------- */
 .prose { max-width: 72ch; padding: 48px 0 80px; }

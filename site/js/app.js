@@ -255,6 +255,7 @@ function render({ animate = false } = {}) {
   // Only a new analysis gets the entrance; changing time zone or metric just redraws.
   if (animate) out.dataset.enter = ''; else delete out.dataset.enter;
   $('intro').hidden = true;
+  $('different').hidden = true;
   out.hidden = false;
 
   /* profile */

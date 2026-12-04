@@ -39,6 +39,17 @@ about 36 hours later, updating its score and comment count. Tidewatch only score
 hours, so the numbers come from that second fetch. For very busy subreddits it reads one page of posts
 every two hours across four weeks instead of everything, and the results page says so.
 
+## How it differs from other best-time tools
+
+Several Reddit best-time tools count the hours a subreddit's top posts went up (Reddit Timer
+describes doing this with the top 500; Postpone doesn't publish its method). In creator subreddits a
+few regulars make much of the posting, often at fixed hours, so that count mostly shows when they
+post, and their results don't carry over to anyone else. On 13 trans creator subreddits the
+top-posts approach did no better for a poster than random hours. Tidewatch instead compares each
+post with its own poster's usual result, keeps an hour pattern only when it beats a permutation
+test, and falls back to the hours with the most people online. The same text, written for visitors,
+is on the analyzer's front page and at the top of the How it works page.
+
 ## How the scoring works
 
 The main heatmap is a **best-time score** (0-100, 100 = best hour of the week) that blends when
