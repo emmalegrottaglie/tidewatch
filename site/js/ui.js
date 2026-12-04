@@ -1,4 +1,22 @@
 // Small DOM and formatting helpers shared by the analyzer and the planner.
+import { FEEDBACK_ENDPOINT } from './feedback-config.js';
+
+/** Link to the feedback page, or null while feedback isn't open (no endpoint configured). */
+export function feedbackHref({ topic, sub } = {}) {
+  if (!FEEDBACK_ENDPOINT) return null;
+  const q = new URLSearchParams();
+  if (topic) q.set('topic', topic);
+  if (sub) q.set('sub', sub);
+  return `feedback.html${q.size ? `?${q}` : ''}`;
+}
+
+/** Add "Send feedback" to the footer's links once feedback is open. */
+export function setupFeedbackLink() {
+  const href = feedbackHref();
+  const links = document.querySelector('.site-footer a[href="method.html"]')?.parentElement;
+  if (!href || !links) return;
+  links.append('\u2003', h('a', { href }, 'Send feedback'));
+}
 
 export const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 export const hour12 = !['h23', 'h24'].includes(new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hourCycle);

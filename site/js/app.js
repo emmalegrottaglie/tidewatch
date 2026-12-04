@@ -3,7 +3,7 @@ import { analyze, DAYS, hourLabel as fmtHour, gridToCSV, rankSlots, metricValue,
 import { renderHeatmap, renderArea, renderBars, legend, divergingLegend } from './charts.js';
 import { readFile, rowsToPosts } from './importer.js';
 import { initTheme } from './theme.js';
-import { h, timeZones, download, localZone, hour12, setupForgetButton } from './ui.js';
+import { h, timeZones, download, localZone, hour12, setupForgetButton, setupFeedbackLink, feedbackHref } from './ui.js';
 
 initTheme();
 
@@ -326,6 +326,8 @@ function render({ animate = false } = {}) {
       : `Read from the archive on ${when} by the daily update. `,
       h('button', { type: 'button', class: 'link-button', onclick: () => start(state.source.id, state.query, { live: true }) }, 'Read it again now')));
   }
+  const feedback = state.source.id === 'reddit' ? feedbackHref({ topic: 'times', sub: data.profile.name.replace(/^r\//, '') }) : null;
+  if (feedback && best) noteNodes.push(h('p', {}, 'Posted at these times? ', h('a', { href: feedback }, 'Tell us how it went'), ' to help improve them.'));
   if (noteNodes.length) verdict.append(h('div', { class: 'notes' }, noteNodes));
   out.append(verdict);
 
@@ -632,3 +634,4 @@ if (initial && (SOURCES[initial] || initial === 'import')) {
 // Bring subreddits this browser looked up recently up to date while the page sits idle.
 scheduleBackgroundRefresh();
 setupForgetButton({ count: savedReadCount, forget: forgetSavedReads });
+setupFeedbackLink();

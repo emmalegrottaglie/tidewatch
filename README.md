@@ -105,6 +105,18 @@ The full explanation is on the site's [How it works](site/method.html) page, and
 statistical methods behind it, the evaluation, and the limitations; the source review it draws on is
 [`docs/research/posting-time-sources.md`](docs/research/posting-time-sources.md).
 
+## Feedback
+
+[`site/feedback.html`](site/feedback.html) collects what the archive can't show: whether the
+suggested times worked for someone (better, about the same or worse than usual), subreddit rules that
+change when to post, and subreddits to add to the daily list. Only the fields a person fills in are
+sent; nothing about the subreddits they looked up. GitHub Pages can't receive form posts, so answers
+go to a form service: set `FEEDBACK_ENDPOINT` in
+[`site/js/feedback-config.js`](site/js/feedback-config.js) to a Formspree form URL (or any service
+that accepts a JSON POST). Until it is set, the page says feedback isn't open yet and nothing links to
+it; once set, a "Send feedback" link appears in the analyzer and planner footers, under the planner's
+best-times table, and in a Reddit analysis's notes with the subreddit filled in.
+
 ## Data pipeline
 
 `.github/workflows/pipeline.yml` is scheduled every hour, but GitHub delays busy hourly schedules and
@@ -197,7 +209,7 @@ them.
 
 ```
 site/
-  index.html, planner.html, tools.html, method.html
+  index.html, planner.html, tools.html, method.html, feedback.html
   css/main.css          design tokens, layout, motion
   js/analysis.js        scoring (pure, tested)
   js/sources.js         one adapter per platform
@@ -205,6 +217,7 @@ site/
   js/charts.js          heatmap, hourly area chart, daily bars
   js/app.js             analyzer page
   js/planner.js         planner page
+  js/feedback.js        feedback form (checks pure, tested); feedback-config.js holds the endpoint
   js/planner-core.js    planner schedule, spreadsheet and calendar (pure, tested)
   js/ui.js              DOM, time-zone and download helpers shared by the pages
   js/tools.js           counters, UTM builder, font styles

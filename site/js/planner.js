@@ -3,7 +3,7 @@ import { SOURCES, scheduleBackgroundRefresh, savedReadCount, forgetSavedReads } 
 import { analyze, DAYS, hourLabel, dayHour, rankSlots } from './analysis.js';
 import { renderHeatmap, legend } from './charts.js';
 import { buildSchedule, scheduleToCSV, scheduleToICS, parseSubreddits, redditLinks, MONDAY_FIRST } from './planner-core.js';
-import { h, timeZones, download, localZone, hour12, setupForgetButton } from './ui.js';
+import { h, timeZones, download, localZone, hour12, setupForgetButton, setupFeedbackLink, feedbackHref } from './ui.js';
 import { initTheme } from './theme.js';
 
 initTheme();
@@ -237,7 +237,8 @@ function render() {
       h('div', { class: 'panel-head' }, h('h3', {}, 'Best times by subreddit'), h('p', {}, 'The three strongest hours of the week for each subreddit, and how sure the pattern is.')),
       h('div', { class: 'table-scroll' }, h('table', { class: 'data' },
         h('thead', {}, h('tr', {}, ['Subreddit', 'Best times', 'Members', 'Posts read', 'Confidence', ''].map((c, i) => h('th', { scope: 'col', class: i === 2 || i === 3 ? 'num' : null }, c)))),
-        h('tbody', {}, summaryRows)))),
+        h('tbody', {}, summaryRows))),
+      feedbackHref() ? h('p', { class: 'panel-foot' }, h('span', {}, 'Posted at these times? ', h('a', { href: feedbackHref({ topic: 'times' }) }, 'Tell us how it went'), ', or suggest a subreddit to load every day.')) : null),
     failed.length ? h('div', { class: 'notice' }, h('strong', {}, 'Left out of the plan: '),
       failed.map((f, i) => [i ? '; ' : '', `r/${f.name} (${f.error})`])) : null,
     analyzed.length ? heatPanel(analyzed, plan, now) : null].filter(Boolean));
@@ -310,3 +311,4 @@ if (sharedSubs.length) {
 // Bring subreddits this browser looked up recently up to date while the page sits idle.
 scheduleBackgroundRefresh();
 setupForgetButton({ count: savedReadCount, forget: forgetSavedReads });
+setupFeedbackLink();
