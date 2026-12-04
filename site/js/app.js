@@ -1,4 +1,4 @@
-import { SOURCES, SourceError } from './sources.js';
+import { SOURCES, SourceError, scheduleBackgroundRefresh } from './sources.js';
 import { analyze, DAYS, hourLabel as fmtHour, gridToCSV, rankSlots, metricValue, collapseGrid, dayHour } from './analysis.js';
 import { renderHeatmap, renderArea, renderBars, legend, divergingLegend } from './charts.js';
 import { readFile, rowsToPosts } from './importer.js';
@@ -628,3 +628,6 @@ if (initial && (SOURCES[initial] || initial === 'import')) {
 } else {
   setPlatform(state.platform, { focus: false });
 }
+
+// Bring subreddits this browser looked up recently up to date while the page sits idle.
+scheduleBackgroundRefresh();

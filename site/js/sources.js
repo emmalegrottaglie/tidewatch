@@ -211,10 +211,13 @@ async function redditSnapshot(name, signal) {
 
 /**
  * Subreddits outside the daily snapshots are read live, which takes a while, so each live read is
- * kept in this browser (IndexedDB) for 12 hours and opening the same subreddit again is instant.
+ * kept in this browser (IndexedDB) and opening the same subreddit again within 12 hours is
+ * instant. Older copies are kept for up to 7 days so refreshStaleReads can bring them up to date
+ * in the background, and are deleted after that. Nothing in the store leaves the browser.
  * Storage can be missing or blocked (private windows, Node in the pipeline); then nothing is kept.
  */
 const BROWSER_CACHE_MAX_AGE = 12 * 3600_000;
+const BROWSER_KEEP_MAX_AGE = 7 * DAY;
 function withReadStore(mode, use) {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') { resolve(null); return; }
@@ -241,16 +244,82 @@ async function browserCachedRead(key) {
 async function browserSaveRead(key, data) {
   try {
     await withReadStore('readwrite', (store) => {
-      // Drop expired reads so the store doesn't grow with every subreddit ever opened.
+      // Drop reads past the keep window so the store doesn't grow with every subreddit ever opened.
       store.openCursor().onsuccess = (e) => {
         const cursor = e.target.result;
         if (!cursor) return;
-        if (Date.now() - cursor.value.fetchedAt >= BROWSER_CACHE_MAX_AGE) cursor.delete();
+        if (Date.now() - cursor.value.fetchedAt >= BROWSER_KEEP_MAX_AGE) cursor.delete();
         cursor.continue();
       };
       return store.put({ fetchedAt: Date.now(), data }, key);
     });
   } catch { /* storage full or blocked: the read still shows, it just isn't kept */ }
+}
+
+/** Saved Reddit reads in this browser: [{ key, name, fetchedAt }]. */
+async function savedRedditReads() {
+  try {
+    const all = await withReadStore('readonly', (store) => store.getAll());
+    const keys = await withReadStore('readonly', (store) => store.getAllKeys());
+    return (keys || []).map((key, i) => ({ key, name: String(key).slice('reddit:'.length), fetchedAt: all[i]?.fetchedAt ?? 0 }))
+      .filter((r) => String(r.key).startsWith('reddit:'));
+  } catch { return []; }
+}
+async function browserDeleteRead(key) {
+  try { await withReadStore('readwrite', (store) => store.delete(key)); } catch { /* nothing to do */ }
+}
+
+// Live reads the page itself has asked for; background refreshes wait while any is running.
+let foregroundReads = 0;
+
+/**
+ * Bring this browser's saved subreddit reads up to date in the background, so a returning visitor's
+ * planner and analyzer open instantly. Only reads already saved here (subreddits this browser looked
+ * up in the last 7 days) are refreshed, one at a time, oldest first, and only once they are past the
+ * 12-hour mark. A subreddit that now has a daily snapshot is dropped instead of re-read. It stops
+ * when the page is hidden, offline or on a data saver, while the page runs its own read, and after
+ * `max` refreshes. Other tabs of the site skip it while one tab is refreshing.
+ * Returns the names refreshed.
+ */
+export async function refreshStaleReads({ signal, max = 5, now = () => Date.now() } = {}) {
+  const run = async () => {
+    const done = [];
+    const due = (await savedRedditReads())
+      .filter((r) => now() - r.fetchedAt >= BROWSER_CACHE_MAX_AGE && now() - r.fetchedAt < BROWSER_KEEP_MAX_AGE)
+      .sort((a, b) => a.fetchedAt - b.fetchedAt);
+    for (const read of due) {
+      if (done.length >= max || signal?.aborted || !refreshAllowed()) break;
+      while (foregroundReads > 0 && !signal?.aborted) await new Promise((r) => setTimeout(r, 2000));
+      if (signal?.aborted) break;
+      try {
+        if (await redditSnapshot(read.name, signal)) { await browserDeleteRead(read.key); continue; }
+        const result = await readSubreddit(read.name, { signal, onProgress: () => {} });
+        await browserSaveRead(read.key, result);
+        done.push(read.name);
+      } catch (e) {
+        if (e.name === 'AbortError') break;
+        // The archive is busy or the subreddit is gone; try again next visit.
+      }
+    }
+    return done;
+  };
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : null;
+  return locks ? locks.request('tidewatch-background-refresh', { ifAvailable: true }, (lock) => (lock ? run() : [])) : run();
+}
+
+function refreshAllowed() {
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return false;
+  if (typeof navigator !== 'undefined' && (navigator.onLine === false || navigator.connection?.saveData)) return false;
+  return true;
+}
+
+/** Start refreshStaleReads once the page has been idle for a while. Call once per page. */
+export function scheduleBackgroundRefresh({ delayMs = 15_000 } = {}) {
+  if (typeof window === 'undefined' || typeof indexedDB === 'undefined') return;
+  const controller = new AbortController();
+  window.addEventListener('pagehide', () => controller.abort(), { once: true });
+  const start = () => refreshStaleReads({ signal: controller.signal }).catch(() => {});
+  setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(start, { timeout: 10_000 }) : start()), delayMs);
 }
 
 /** Posts to aim for when choosing how far back to read (the full read caps at 2,000). */
@@ -283,9 +352,14 @@ const reddit = {
       const snapshot = await this.cached(name, { signal });
       if (snapshot) return snapshot;
     }
-    const result = await readSubreddit(name, { signal, onProgress });
-    await browserSaveRead(cacheKey, result);
-    return result;
+    foregroundReads += 1;
+    try {
+      const result = await readSubreddit(name, { signal, onProgress });
+      await browserSaveRead(cacheKey, result);
+      return result;
+    } finally {
+      foregroundReads -= 1;
+    }
   },
 };
 

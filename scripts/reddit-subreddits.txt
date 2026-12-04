@@ -30,6 +30,10 @@ SideProject
 socialmedia
 books
 Art
+# Trans creator subreddits: the communities Tidewatch is mainly for (trans sex workers and
+# creators posting their own content). Picked in December 2026 from the archive's NSFW trans
+# subreddits with at least 25,000 members, several posts a day from many different posters, and
+# rules that welcome creators' own posts. Repost and aggregator subreddits were left out.
 transbbws
 ThiccTransWomen
 transandchubby
@@ -43,3 +47,29 @@ TransAngel
 SmallDickGirls
 traaansbiansAfterDark
 TGOONER
+transporn
+TransGoneWild
+Tgirls
+tspetite
+TransGirlsCum
+transboobs
+TransGirlCumshot
+transgirlsrock
+transgiirls
+transgirlass
+transdoms
+t4t_porn
+TransFeet
+transchastity
+TransPinays
+TransGirlLatinas
+# Trans masc creator subreddits
+FtMPorn
+ftmspunished
+TransMascNSFW
+ftmfetish
+ftm_kink
+FTMMenPorn
+TransMascGoneWild
+GoneWildTransMasc
+FemboysFTM

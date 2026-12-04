@@ -1,5 +1,5 @@
 // Posting planner page: reads several subreddits, then lays out a week of posts at their best hours.
-import { SOURCES } from './sources.js';
+import { SOURCES, scheduleBackgroundRefresh } from './sources.js';
 import { analyze, DAYS, hourLabel, dayHour, rankSlots } from './analysis.js';
 import { renderHeatmap, legend } from './charts.js';
 import { buildSchedule, scheduleToCSV, scheduleToICS, parseSubreddits, redditLinks, MONDAY_FIRST } from './planner-core.js';
@@ -306,3 +306,6 @@ if (sharedSubs.length) {
   state.subs = sharedSubs;
   readAll();
 }
+
+// Bring subreddits this browser looked up recently up to date while the page sits idle.
+scheduleBackgroundRefresh();

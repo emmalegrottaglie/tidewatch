@@ -107,8 +107,10 @@ statistical methods behind it, the evaluation, and the limitations; the source r
 
 ## Data pipeline
 
-`.github/workflows/pipeline.yml` is scheduled every hour (GitHub usually starts it every 7 to 12
-hours in practice, which is why snapshots refresh once they are 20 hours old):
+`.github/workflows/pipeline.yml` is scheduled every hour, but GitHub delays busy hourly schedules and
+in practice it runs about once a day. Snapshots refresh once they are 20 hours old, and each run has
+up to 140 minutes for Reddit (about a minute per subreddit), so every listed subreddit is refreshed
+in one run:
 
 1. **Bluesky benchmark** ([`scripts/bluesky-benchmark.mjs`](scripts/bluesky-benchmark.mjs)). Listens to
    [Jetstream](https://github.com/bluesky-social/jetstream) for five minutes, counts every new
@@ -119,10 +121,19 @@ hours in practice, which is why snapshots refresh once they are 20 hours old):
    analyzer, using the same scoring as everything else.
 2. **Reddit snapshots** ([`scripts/reddit-snapshots.mjs`](scripts/reddit-snapshots.mjs)). Refreshes
    any subreddit in [`scripts/reddit-subreddits.txt`](scripts/reddit-subreddits.txt) whose snapshot is
-   older than 20 hours, using the same code the browser runs. The analyzer and the planner load a
-   snapshot when one exists and is under three days old, and offer to read the subreddit live
-   instead. Subreddits without a snapshot are read live once and kept in the browser (IndexedDB)
-   for 12 hours.
+   older than 20 hours, using the same code the browser runs. The list leads with trans creator
+   subreddits (25 added in December 2026: NSFW trans subreddits with at least 25,000 members,
+   several posts a day from many different posters, and rules that welcome creators' own posts;
+   repost and aggregator subreddits were left out), followed by general ones. The analyzer and the
+   planner load a snapshot when one exists and is under three days old, and offer to read the
+   subreddit live instead. Subreddits without a snapshot are read live once and kept in the
+   browser (IndexedDB): copies under 12 hours old open instantly, and copies up to 7 days old are
+   re-read in the background, one at a time, about 15 seconds after the analyzer or planner opens
+   (`refreshStaleReads` in [`site/js/sources.js`](site/js/sources.js)). It waits while the page
+   runs its own read, stops when the tab is hidden, offline or on a data saver, and refreshes at
+   most five per visit. Nothing about which subreddits a visitor uses leaves their browser except
+   the archive requests themselves, the same ones a manual read makes. Copies older than 7 days are
+   deleted.
 
 Results are force-pushed to the `data` branch as a single commit (so history doesn't grow), and
 the Pages workflow copies its `public/` folder into the site as `data/`. The `state/` folder (posts
