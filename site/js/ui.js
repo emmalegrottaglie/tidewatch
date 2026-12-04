@@ -3,6 +3,28 @@
 export const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 export const hour12 = !['h23', 'h24'].includes(new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hourCycle);
 
+/**
+ * The footer's "Forget saved subreddits" button ([data-forget-reads]). It stays hidden while this
+ * browser has nothing saved, names how many subreddits are saved, and confirms once they are gone.
+ */
+export async function setupForgetButton({ count, forget }) {
+  const button = document.querySelector('[data-forget-reads]');
+  const status = document.querySelector('[data-forget-status]');
+  if (!button) return;
+  const n = await count();
+  button.hidden = n === 0;
+  button.textContent = `Forget the ${n === 1 ? 'subreddit' : `${n} subreddits`} saved in this browser`;
+  button.onclick = async () => {
+    button.disabled = true;
+    const gone = await forget();
+    button.hidden = true;
+    if (status) {
+      status.hidden = false;
+      status.textContent = `Forgot ${gone === 1 ? '1 saved subreddit' : `${gone} saved subreddits`}. This browser no longer keeps a list of them.`;
+    }
+  };
+}
+
 /** Tiny DOM builder. Text only, never innerHTML with data. */
 export function h(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);

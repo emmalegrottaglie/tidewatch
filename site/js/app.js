@@ -1,9 +1,9 @@
-import { SOURCES, SourceError, scheduleBackgroundRefresh } from './sources.js';
+import { SOURCES, SourceError, scheduleBackgroundRefresh, savedReadCount, forgetSavedReads } from './sources.js';
 import { analyze, DAYS, hourLabel as fmtHour, gridToCSV, rankSlots, metricValue, collapseGrid, dayHour } from './analysis.js';
 import { renderHeatmap, renderArea, renderBars, legend, divergingLegend } from './charts.js';
 import { readFile, rowsToPosts } from './importer.js';
 import { initTheme } from './theme.js';
-import { h, timeZones, download, localZone, hour12 } from './ui.js';
+import { h, timeZones, download, localZone, hour12, setupForgetButton } from './ui.js';
 
 initTheme();
 
@@ -631,3 +631,4 @@ if (initial && (SOURCES[initial] || initial === 'import')) {
 
 // Bring subreddits this browser looked up recently up to date while the page sits idle.
 scheduleBackgroundRefresh();
+setupForgetButton({ count: savedReadCount, forget: forgetSavedReads });

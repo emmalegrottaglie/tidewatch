@@ -269,6 +269,22 @@ async function browserDeleteRead(key) {
   try { await withReadStore('readwrite', (store) => store.delete(key)); } catch { /* nothing to do */ }
 }
 
+// Bumped by forgetSavedReads so a background refresh already under way doesn't save its read back.
+let forgetGeneration = 0;
+
+/** How many subreddits this browser has saved copies of (0 when storage is unavailable). */
+export async function savedReadCount() {
+  return (await savedRedditReads()).length;
+}
+
+/** Delete every subreddit copy saved in this browser. Returns how many were deleted. */
+export async function forgetSavedReads() {
+  forgetGeneration += 1;
+  const count = await savedReadCount();
+  try { await withReadStore('readwrite', (store) => store.clear()); } catch { return 0; }
+  return count;
+}
+
 // Live reads the page itself has asked for; background refreshes wait while any is running.
 let foregroundReads = 0;
 
@@ -293,7 +309,9 @@ export async function refreshStaleReads({ signal, max = 5, now = () => Date.now(
       if (signal?.aborted) break;
       try {
         if (await redditSnapshot(read.name, signal)) { await browserDeleteRead(read.key); continue; }
+        const generation = forgetGeneration;
         const result = await readSubreddit(read.name, { signal, onProgress: () => {} });
+        if (generation !== forgetGeneration) break; // the visitor asked to forget their subreddits
         await browserSaveRead(read.key, result);
         done.push(read.name);
       } catch (e) {

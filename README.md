@@ -133,7 +133,8 @@ in one run:
    runs its own read, stops when the tab is hidden, offline or on a data saver, and refreshes at
    most five per visit. Nothing about which subreddits a visitor uses leaves their browser except
    the archive requests themselves, the same ones a manual read makes. Copies older than 7 days are
-   deleted.
+   deleted, and the footer's "Forget the subreddits saved in this browser" button (shown only when
+   something is saved) deletes them all at once (`forgetSavedReads`).
 
 Results are force-pushed to the `data` branch as a single commit (so history doesn't grow), and
 the Pages workflow copies its `public/` folder into the site as `data/`. The `state/` folder (posts
