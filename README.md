@@ -124,6 +124,21 @@ The full explanation is on the site's [How it works](site/method.html) page, and
 statistical methods behind it, the evaluation, and the limitations; the source review it draws on is
 [`docs/research/posting-time-sources.md`](docs/research/posting-time-sources.md).
 
+## Account check
+
+[`site/account.html`](site/account.html) takes a Reddit username, reads that account's posts from
+the last 90 days (up to 500, as full archive records so each post's kind and removal status are
+known) and ranks every post against its own subreddit: its percentile among the subreddit's settled
+posts, from the daily snapshot or browser copy when there is one, otherwise 200 posts read from the
+archive. From that it shows where the account does better or worse than most, how many of its posts
+were removed and by whom, how kinds of posts, times of day and title lengths compare, its standout
+posts, and plain suggestions that each rest on at least three posts
+([`site/js/account-core.js`](site/js/account-core.js), tested). It links to the planner with the
+account's stronger subreddits filled in. Reddit's Contributor Quality Score can't be read from
+outside Reddit, so the page explains the levels and links to r/WhatIsMyCQS. Any public username can
+be checked; the page stores nothing and keeps the username in the URL's #hash, which browsers don't
+send to the site.
+
 ## Feedback
 
 [`site/feedback.html`](site/feedback.html) collects what the archive can't show: whether the
@@ -228,7 +243,7 @@ them.
 
 ```
 site/
-  index.html, planner.html, tools.html, method.html, feedback.html
+  index.html, planner.html, account.html, tools.html, method.html, feedback.html
   css/main.css          design tokens, layout, motion
   js/analysis.js        scoring (pure, tested)
   js/sources.js         one adapter per platform
@@ -236,6 +251,7 @@ site/
   js/charts.js          heatmap, hourly area chart, daily bars
   js/app.js             analyzer page
   js/planner.js         planner page
+  js/account.js         account check page; account-core.js has its summary logic (pure, tested)
   js/feedback.js        feedback form (checks pure, tested); feedback-config.js holds the endpoint
   js/planner-core.js    planner schedule, spreadsheet and calendar (pure, tested)
   js/ui.js              DOM, time-zone and download helpers shared by the pages

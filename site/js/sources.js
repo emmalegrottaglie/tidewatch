@@ -424,6 +424,82 @@ async function markRemovals(posts, { signal, onPage } = {}) {
   return true;
 }
 
+/** Rough kind of a Reddit post from its archive record, for comparing what works. */
+export function postKind(r) {
+  if (r.is_self) return 'Text';
+  if (r.is_gallery) return 'Gallery';
+  const domain = String(r.domain || '');
+  if (r.is_video || /video/.test(r.post_hint || '') || /(^|\.)(v\.redd\.it|redgifs\.com|gfycat\.com)$/.test(domain)) return 'Video or GIF';
+  if (r.post_hint === 'image' || /^(i\.redd\.it|i\.imgur\.com)$/.test(domain)) return 'Image';
+  return domain === 'reddit.com' || !domain ? 'Other' : 'Link';
+}
+
+/**
+ * One Reddit account's own posts from the last `days` days (at most `maxPosts`), read newest first
+ * from the archive. Accounts post far less than subreddits, so full records are affordable here and
+ * give each post's kind and whether it was removed. Throws when the archive has no posts by them.
+ */
+export async function readRedditAccount(username, { signal, onProgress, days = 90, maxPosts = 500 } = {}) {
+  const name = username.trim().replace(/^\/?u\//i, '');
+  if (!/^[A-Za-z0-9_-]{3,20}$/.test(name)) throw new SourceError('Reddit usernames are 3-20 letters, numbers, dashes or underscores.');
+  const since = Date.now() - days * DAY;
+  const records = [];
+  let before = Math.floor(Date.now() / 1000);
+  while (records.length < maxPosts) {
+    const body = await getJSON(`${ARCTIC}/posts/search?${new URLSearchParams({ author: name, limit: '100', sort: 'desc', before: String(before) })}`, { signal });
+    const page = (body.data || []).filter((r) => r.created_utc * 1000 >= since);
+    records.push(...page);
+    onProgress?.(Math.min(1, records.length / maxPosts), `Reading u/${name}'s posts`);
+    if (page.length < (body.data || []).length || (body.data || []).length < 100) break;
+    before = body.data[body.data.length - 1].created_utc;
+  }
+  if (!records.length) throw new SourceError(`The archive has no posts by u/${name} from the last ${days} days. Check the spelling, or the account may be new or quiet.`);
+  const seen = new Set();
+  const posts = [];
+  for (const r of records.slice(0, maxPosts)) {
+    if (seen.has(r.id)) continue;
+    seen.add(r.id);
+    posts.push({
+      id: r.id,
+      subreddit: r.subreddit,
+      createdAt: r.created_utc * 1000,
+      upvotes: Math.max(0, r.score || 0),
+      comments: r.num_comments || 0,
+      removed: removalOf(r.removed_by_category),
+      kind: postKind(r),
+      title: r.title || '',
+      url: `https://www.reddit.com/r/${r.subreddit}/comments/${r.id}/`,
+      profile: /^u_/i.test(r.subreddit),
+      crosspost: Boolean(r.crosspost_parent),
+    });
+  }
+  return { username: records[0].author || name, posts, days, fetchedAt: Date.now() };
+}
+
+/**
+ * Upvote scores of a subreddit's settled posts, sorted, to rank an account's posts against: the
+ * daily snapshot or this browser's saved read when there is one, otherwise two pages (200 posts) from
+ * before the last two days. Removed posts nobody saw are left out, as in the main scores. Returns
+ * null when the archive has nothing for it.
+ */
+export async function subredditBenchmark(name, { signal } = {}) {
+  const cached = await SOURCES.reddit.cached(name, { signal });
+  const settled = Date.now() - REDDIT_SETTLED_HOURS * 3600_000;
+  if (cached?.posts?.length >= 50) {
+    return cached.posts.filter((p) => !p.excludeFromPerformance && p.createdAt <= settled).map((p) => p.metrics.upvotes).sort((a, b) => a - b);
+  }
+  const scores = [];
+  let before = Math.floor(settled / 1000);
+  for (let page = 0; page < 2; page++) {
+    const body = await getJSON(`${ARCTIC}/posts/search?${new URLSearchParams({ subreddit: name, limit: '100', sort: 'desc', before: String(before), fields: 'created_utc,score,author' })}`, { signal });
+    const rows = (body.data || []).filter((r) => r.author !== 'AutoModerator');
+    scores.push(...rows.map((r) => Math.max(0, r.score || 0)));
+    if ((body.data || []).length < 100) break;
+    before = body.data[body.data.length - 1].created_utc;
+  }
+  return scores.length >= 20 ? scores.sort((a, b) => a - b) : null;
+}
+
 async function readSubreddit(name, { signal, onProgress }) {
   const end = Date.now();
   const metaBody = await getJSON(`${ARCTIC}/subreddits/search?${new URLSearchParams({ subreddit: name, fields: 'display_name,subscribers,public_description,created_utc' })}`, { signal });
