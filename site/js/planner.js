@@ -264,7 +264,7 @@ function render() {
   host.replaceChildren(...[
     h('div', { class: 'planner-head' },
       h('div', {}, h('h2', {}, 'Your week'),
-        h('p', {}, `${plan.length} posts across ${analyzed.length} subreddit${analyzed.length === 1 ? '' : 's'}, each at one of its strongest hours. You’ll never have more than one a day in the same subreddit, or two at the same hour. Times are in ${state.timeZone}.`)),
+        h('p', {}, `${plan.length} posts across ${analyzed.length} subreddit${analyzed.length === 1 ? '' : 's'}, each at one of its strongest hours. Posts in the same subreddit are at least 24 hours apart, and no two posts share an hour. Times are in ${state.timeZone}.`)),
       actions),
     h('div', { class: 'plan-week' }, days),
     h('p', { class: 'planner-hint' }, 'Peak means within 10% of that subreddit’s best hour of the week, and Strong means within 30%. Check each subreddit’s rules before posting: many allow one post a day, and some need verification first.'),
@@ -283,6 +283,17 @@ function render() {
 
 /* ---------- weekly heatmap, one subreddit at a time ---------- */
 let drawHeat = null;
+
+/** Why one of a subreddit's top hours isn't in the plan, in a short sentence (null if it is). */
+function whyNotPlanned(slot, name, plan) {
+  const mine = plan.filter((e) => e.name === name);
+  if (mine.some((e) => e.slot === slot)) return null;
+  const near = mine.find((e) => { const d = Math.abs(e.slot - slot) % 168; return Math.min(d, 168 - d) < 24; });
+  if (near) return `within a day of your ${DAYS[near.day]} ${hourText(near.hour)} post here, and posts in one subreddit stay at least 24 hours apart`;
+  const other = plan.find((e) => e.slot === slot);
+  if (other) return `taken by your r/${other.name} post, and the plan never puts two posts in the same hour`;
+  return `left out because your plan already has ${mine.length} post${mine.length === 1 ? '' : 's'} here this week`;
+}
 function heatPanel(analyzed, plan, now) {
   if (!analyzed.some((a) => a.name === state.heatSub)) state.heatSub = analyzed[0].name;
   const host = h('div', { class: 'heat-container' });
@@ -294,9 +305,15 @@ function heatPanel(analyzed, plan, now) {
     const { name, r, scores } = analyzed.find((a) => a.name === state.heatSub);
     const planned = new Set(plan.filter((e) => e.name === name).map((e) => e.slot));
     const ranks = new Map(rankSlots(scores, 3).map((s, i) => [s.slot, i + 1]));
-    desc.textContent = r.basis === 'best'
+    const base = r.basis === 'best'
       ? `Every hour of the week for r/${name}. The stronger the blue, the better; #1 to #3 are its strongest hours, and ringed hours are in your plan.`
       : `Every hour of the week for r/${name}, based on when it is most active. The stronger the blue, the busier; ringed hours are in your plan.`;
+    // Say why a top-three hour isn't in the plan, so a missing #2 or #3 doesn't look like a mistake.
+    const skipped = [...ranks].filter(([slot]) => !planned.has(slot));
+    const byReason = new Map();
+    for (const [slot, rank] of skipped) { const why = whyNotPlanned(slot, name, plan); (byReason.get(why) || byReason.set(why, []).get(why)).push(`#${rank}`); }
+    const reasons = [...byReason].map(([why, ranks2]) => `${ranks2.join(' and ')} ${ranks2.length === 1 ? 'is' : 'are'} ${why}.`);
+    desc.textContent = reasons.length ? `${base} ${reasons.join(' ')}` : base;
     renderHeatmap(host, {
       values: scores,
       ranks,
@@ -309,7 +326,7 @@ function heatPanel(analyzed, plan, now) {
         return [
           `${DAYS[d]} ${hourRange(hr)}${ranks.get(slot) ? ` · #${ranks.get(slot)}` : ''}${slot === now.day * 24 + now.hour ? ' (now)' : d === now.day ? ' (today)' : ''}`,
           v === null ? 'No data for this hour' : `Score ${Math.round(v)} of 100`,
-          planned.has(slot) ? 'In your plan' : '',
+          planned.has(slot) ? 'In your plan' : ranks.get(slot) ? `Not in your plan: ${whyNotPlanned(slot, name, plan)}` : '',
         ].filter(Boolean);
       },
     });
@@ -318,7 +335,7 @@ function heatPanel(analyzed, plan, now) {
   return h('section', { class: 'panel planner-heat' },
     h('div', { class: 'panel-head' }, h('h3', {}, 'Best hours of the week'), desc, picker),
     host,
-    h('div', { class: 'panel-foot' }, legend('Weaker', 'Best'), h('span', { class: 'planned-key' }, h('i', { 'aria-hidden': 'true' }), 'In your plan'), h('span', {}, `Time zone: ${state.timeZone}`)));
+    h('div', { class: 'panel-foot' }, legend('Weaker', 'Best'), h('span', { class: 'planned-key' }, h('i', { 'aria-hidden': 'true' }), 'In your plan'), h('span', { class: 'now-key' }, h('i', { 'aria-hidden': 'true' }), 'Now'), h('span', {}, `Time zone: ${state.timeZone}`)));
 }
 
 async function copyLink(button) {
