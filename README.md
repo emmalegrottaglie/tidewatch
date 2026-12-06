@@ -203,8 +203,11 @@ subreddit gets up to the chosen number of posts a week at its strongest hours, a
 and no two subreddits share an hour. Every post has a link to Reddit's submit page and the
 subreddit's rules. The plan downloads as a spreadsheet (CSV) or as weekly calendar reminders
 (`.ics` in the chosen time zone), and the page link rebuilds it. Below the plan, a weekly heatmap
-shows each subreddit's best-time score with its top three hours and the planned hours ringed. The
-scheduling and file formats are in [`site/js/planner-core.js`](site/js/planner-core.js), with tests.
+shows each subreddit's best-time score with its top three hours and the planned hours ringed, and
+under it a best-times table gives each subreddit's top three hours as numbered chips in the
+heatmap's colors, a tag for what the times are based on (a strong or some pattern among the same
+posters, or the busiest hours), and its removal rate, tinted at 5% and 20%. On phones the table
+becomes one card per subreddit. The scheduling and file formats are in [`site/js/planner-core.js`](site/js/planner-core.js), with tests.
 
 ## Other tools
 
