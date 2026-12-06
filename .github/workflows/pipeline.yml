@@ -2,7 +2,7 @@ name: Data pipeline
 
 # Every hour: re-read Bluesky posts sampled two days ago, sample a few minutes of new ones, refresh
 # any Reddit snapshot older than 20 hours, then publish the results and redeploy the site.
-# GitHub delays busy hourly schedules, and in practice this runs about once a day, so each run
+# GitHub delays busy hourly schedules, and in practice this runs two or three times a day, so each run
 # gets enough time to refresh every subreddit in scripts/reddit-subreddits.txt (about a minute
 # each); the time budget stops starting new subreddits well before the job's own timeout.
 # Data lives on the `data` branch as one orphan commit that is replaced each run, so the

@@ -112,7 +112,7 @@ function draw(account, benchmarks) {
       headline,
       notes.length ? h('div', { class: 'notes', style: 'margin-top:12px' }, notes.map((n) => h('p', {}, n))) : null),
     s.suggestions.length ? h('section', { class: 'panel' },
-      h('div', { class: 'panel-head' }, h('h2', {}, 'What to try'), h('p', {}, 'From this account’s own numbers. They show what went well and what didn’t, not why: content, timing and luck all play a part.')),
+      h('div', { class: 'panel-head' }, h('h2', {}, 'What to try'), h('p', {}, 'These come from this account’s own numbers. They show what went well and what didn’t, but not why: content, timing and luck all play a part.')),
       h('div', { class: 'suggestions' }, s.suggestions.map((x) => h('p', { class: x.tone }, x.text))),
       plannerLink) : null,
     h('section', { class: 'panel' },

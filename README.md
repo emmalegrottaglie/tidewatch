@@ -6,13 +6,13 @@ out which hours of the week those posts did best, and shows it as a heatmap, hou
 charts, ranked recommendations, top sites, flair or hashtags, common phrases and top posts. The
 [Planner](#posting-planner) does the same for a whole list of subreddits and lays out a week of posts.
 
-It is a free, open-source alternative to hosted "best time to post" tools. There is no server: the
-site is static HTML, CSS and JavaScript, requests go from your browser straight to the platform's
-public API, and nothing is stored or tracked. A scheduled GitHub Actions job adds what a browser
-can't do on its own: a platform-wide Bluesky benchmark and daily snapshots of popular subreddits
-(see [Data pipeline](#data-pipeline)).
+Tidewatch is a free, open-source alternative to hosted "best time to post" tools. There is no
+server. The site is static HTML, CSS and JavaScript, your browser sends requests straight to each
+platform's public API, and nothing is stored or tracked. A scheduled GitHub Actions job covers what
+a browser can't do on its own: a platform-wide Bluesky benchmark and daily snapshots of popular
+subreddits (see [Data pipeline](#data-pipeline)).
 
-**Live site:** https://emmalegrottaglie.github.io/tidewatch/
+The live site is at https://emmalegrottaglie.github.io/tidewatch/
 
 ## What it can analyze
 
@@ -28,8 +28,8 @@ can't do on its own: a platform-wide Bluesky benchmark and daily snapshots of po
 
 The importer recognizes an X/Twitter archive (`data/tweets.js`), a Reddit listing saved from a
 signed-in browser (`top.json`), and analytics CSVs from Meta Business Suite, TikTok Studio,
-LinkedIn, YouTube Studio and similar tools. Columns are detected automatically and can be changed
-before analyzing.
+LinkedIn, YouTube Studio and similar tools. It detects the columns automatically, and you can change
+them before analyzing.
 
 ### Why Reddit goes through an archive
 
@@ -47,55 +47,57 @@ few regulars make much of the posting, often at fixed hours, so that count mostl
 post, and their results don't carry over to anyone else. On 13 trans creator subreddits the
 top-posts approach did no better for a poster than random hours. Tidewatch instead compares each
 post with its own poster's usual result, keeps an hour pattern only when it beats a permutation
-test, and falls back to the hours with the most people online. The same text, written for visitors,
-is on the analyzer's front page and at the top of the How it works page.
+test, and otherwise falls back to the hours with the most people online. A version of this text
+written for visitors is on the analyzer's front page and at the top of the How it works page.
 
 ## How the scoring works
 
-The main heatmap is a **best-time score** (0-100, 100 = best hour of the week) that blends when
-the audience is active with how well posts published at each hour did.
+The main heatmap shows a best-time score from 0 to 100, where 100 is the best hour of the week. It
+blends when the audience is active with how well posts published at each hour did.
 
-1. Posts younger than 24 hours (48 on Reddit) are excluded; they are still collecting interactions.
-   So are Reddit posts that Reddit's filters or the moderators removed and that never got past 1
-   point, since nobody saw them. The share of posts Reddit's filters removed before anyone saw
-   them is shown in the analysis notes and in the planner's best-times table (`removalStats`).
+1. Posts younger than 24 hours (48 on Reddit) are left out because they are still collecting
+   interactions. So are Reddit posts that Reddit's filters or the moderators removed and that never
+   got past 1 point, since nobody saw them. The analysis notes and the planner's best-times table
+   show the share of posts Reddit's filters removed before anyone saw them (`removalStats`).
    Removal status (`removed_by_category`) only comes with the archive's full post records, which
-   are about 19 times larger than trimmed ones, so only posts still at 1 point or less are looked
+   are about 19 times larger than trimmed ones. So only posts still at 1 point or less are looked
    up in full, 250 per request (`markRemovals`). When the archive's rate limit refuses a request
-   (in a browser this shows up as a failed request), reads wait 3, 8 and then 20 seconds before
-   giving up.
-2. Each post gets its percentile rank among all posts read (the share of posts it beat, ties split),
-   which is graded but bounded and indifferent to how skewed the platform's numbers are. In a
-   community the rank is then measured against its author's usual rank on their other posts
-   (`withinAuthor`), so an
-   hour isn't credited because a popular regular habitually posts then. In many creator
-   subreddits ten regulars make 40-66% of the posts, and without this step their habits looked
-   like strong, consistent hour effects. A single account's posts all share one author, so this
-   step is skipped there.
+   (a browser shows this as a failed request), reads wait 3, 8 and then 20 seconds before giving
+   up.
+2. Each post gets its percentile rank among all posts read: the share of posts it beat, with ties
+   split. A rank is graded but bounded, and it is indifferent to how skewed the platform's numbers
+   are. In a community, the rank is then measured against its author's usual rank on their other
+   posts (`withinAuthor`), so an hour isn't credited because a popular regular habitually posts
+   then. In many creator subreddits ten regulars make 40-66% of the posts, and without this step
+   their habits looked like strong, consistent hour effects. A single account's posts all share one
+   author, so this step is skipped there.
 3. Ranks and counts are summed for each of the 168 hours of the week, in the chosen time zone,
    smoothed with neighbouring hours, and pooled toward the same hour on the other days (eight
    imaginary posts at the hour-of-day average, which is itself shrunk toward 50%).
-4. A consistency check splits the posts into two halves by day (three different splits; each day
-   starts at the hour, in UTC, when the community posts least, so the check doesn't depend on the
-   viewer's time zone), scores each half and correlates them. The same check is run 99 times with
-   each poster's results shuffled among that poster's own posts, so who posts when stays fixed and
-   only "did the hour help the same person" is removed. The 95th percentile of those runs is the
-   noise bar for this sample (never below 0.25), a one-sided 5% permutation test.
+4. A consistency check splits the posts into two halves by day, scores each half and correlates
+   them. It uses three different splits. Each day starts at the hour (in UTC) when the community
+   posts least, so the check doesn't depend on the viewer's time zone. The same check is run 99
+   times with each poster's results shuffled among that poster's own posts. That keeps who posts
+   when fixed and removes only "did the hour help the same person". The 95th percentile of those
+   runs is the noise bar for this sample (never below 0.25), which makes this a one-sided 5%
+   permutation test.
 5. The best-time score mixes rescaled audience activity (comments or posts per hour, only where it
    describes the community rather than one account's posting habit) with rescaled performance.
    Performance gets up to 60% of the weight, in proportion to how far the consistency check is
    above the noise bar; otherwise the score follows the audience.
 
-"How posts did" (50% = as usual; in a community, relative to each poster's usual) and the raw activity view remain available as
-toggles. Today and the current hour, in the chosen time zone, are marked on the charts.
+"How posts did" (50% = as usual; in a community, relative to each poster's usual) and the raw
+activity view are still available as toggles. The charts mark today and the current hour in the
+chosen time zone.
 
 ### How well it works
 
 [`scripts/backtest-best-times.mjs`](scripts/backtest-best-times.mjs) checks the best hours against
-posts the method hasn't seen: each saved subreddit is split by time (the oldest 60%, 70% and 80% of
-posts train the method, the newest posts test it). Test posts published in each method's 18 best
-hours of the week are scored against their own author's average over the test period: does the
-same person do better in those hours than in their other hours? Random hours give the noise level.
+posts the method hasn't seen. Each saved subreddit is split by time: the oldest 60%, 70% and 80% of
+posts train the method, and the newest posts test it. Test posts published in each method's 18 best
+hours of the week are scored against their own author's average over the test period, to see
+whether the same person does better in those hours than in their other hours. Random hours give the
+noise level.
 
 On 13 trans creator subreddits (November 2026 snapshots, upvotes), posts in the best-time score's
 top hours beat their poster's usual result 52.8% of the time, against 49.2% for random hours
@@ -104,11 +106,13 @@ subreddits no hour does reliably better for the same poster and the score follow
 Counting where the top 10% of posts were created (the method tools like Reddit Timer describe)
 does slightly worse than random for the same poster: it points at the hours popular regulars post
 in. The same comparison on plain ranks, which habitual posters inflate, is also printed. Across all
-43 subreddits, including general ones, the same-poster edge is smaller and within noise. An
-earlier version of this section reported that posts in the best hours beat 54% of other posts; that
-measure counted regulars' habits as hour effects, and section 9 of the
-[methodology paper](docs/methodology.md) records how the method and the figure were revised. The
-takeaway for users: posting when the most people are online gives a modest but real edge, the
+43 subreddits, including general ones, the same-poster edge is smaller and within noise.
+
+An earlier version of this section reported that posts in the best hours beat 54% of other posts.
+That measure counted regulars' habits as hour effects; section 9 of the
+[methodology paper](docs/methodology.md) records how the method and the figure were revised.
+
+For users, this means posting when the most people are online gives a modest but real edge. The
 hour matters far more than the day, and what is posted matters more than when.
 
 ```sh
@@ -126,17 +130,17 @@ statistical methods behind it, the evaluation, and the limitations; the source r
 
 ## Account check
 
-[`site/account.html`](site/account.html) takes a Reddit username, reads that account's posts from
+[`site/account.html`](site/account.html) takes a Reddit username and reads that account's posts from
 the last 90 days (up to 500, as full archive records so each post's kind and removal status are
-known) and ranks every post against its own subreddit: its percentile among the subreddit's settled
-posts, from the daily snapshot or browser copy when there is one, otherwise 200 posts read from the
-archive. From that it shows where the account does better or worse than most, how many of its posts
-were removed and by whom, how kinds of posts, times of day and title lengths compare, its standout
-posts, and plain suggestions that each rest on at least three posts
-([`site/js/account-core.js`](site/js/account-core.js), tested). It links to the planner with the
-account's stronger subreddits filled in. Reddit's Contributor Quality Score can't be read from
+known). It ranks every post against its own subreddit by its percentile among the subreddit's
+settled posts. Those come from the daily snapshot or browser copy when there is one, and otherwise
+from 200 posts read from the archive. The page then shows where the account does better or worse
+than most, how many of its posts were removed and by whom, how kinds of posts, times of day and
+title lengths compare, its standout posts, and plain suggestions that each rest on at least three
+posts ([`site/js/account-core.js`](site/js/account-core.js), tested). It links to the planner with
+the account's stronger subreddits filled in. Reddit's Contributor Quality Score can't be read from
 outside Reddit, so the page explains the levels and links to r/WhatIsMyCQS. Any public username can
-be checked; the page stores nothing and keeps the username in the URL's #hash, which browsers don't
+be checked. The page stores nothing and keeps the username in the URL's #hash, which browsers don't
 send to the site.
 
 ## Feedback
@@ -144,43 +148,48 @@ send to the site.
 [`site/feedback.html`](site/feedback.html) collects what the archive can't show: whether the
 suggested times worked for someone (better, about the same or worse than usual), subreddit rules that
 change when to post, and subreddits to add to the daily list. Only the fields a person fills in are
-sent; nothing about the subreddits they looked up. GitHub Pages can't receive form posts, so answers
-go to a form service: set `FEEDBACK_ENDPOINT` in
+sent, and nothing about the subreddits they looked up. GitHub Pages can't receive form posts, so
+answers go to a form service: set `FEEDBACK_ENDPOINT` in
 [`site/js/feedback-config.js`](site/js/feedback-config.js) to a Formspree form URL (or any service
 that accepts a JSON POST). Until it is set, the page says feedback isn't open yet and nothing links to
-it; once set, a "Send feedback" link appears in the analyzer and planner footers, under the planner's
-best-times table, and in a Reddit analysis's notes with the subreddit filled in.
+it. Once it is set, a "Send feedback" link appears in the analyzer and planner footers, under the
+planner's best-times table, and in a Reddit analysis's notes with the subreddit filled in.
 
 ## Data pipeline
 
 `.github/workflows/pipeline.yml` is scheduled every hour, but GitHub delays busy hourly schedules and
-in practice it runs about once a day. Snapshots refresh once they are 20 hours old, and each run has
+in practice it starts two or three times a day, at irregular hours (December 2026). Snapshots refresh once they are 20 hours old, and each run has
 up to 140 minutes for Reddit (about a minute per subreddit), so every listed subreddit is refreshed
-in one run:
+in one run. A run has two steps:
 
 1. **Bluesky benchmark** ([`scripts/bluesky-benchmark.mjs`](scripts/bluesky-benchmark.mjs)). Listens to
    [Jetstream](https://github.com/bluesky-social/jetstream) for five minutes, counts every new
    top-level post per minute and language, and keeps a uniform random sample of 100. Two days later
    it re-reads the sampled posts with `app.bsky.feed.getPosts` (25 per request) to get their settled
-   counts. Because the job runs hourly, every hour of the week gets sampled on several days. The
+   counts. The job is scheduled hourly so that every hour of the week gets sampled on several days;
+   because GitHub starts it less often and at irregular hours, the hours fill in more slowly and
+   less evenly than that. The
    last 28 days are published as `data/bluesky.json` and shown under **All of Bluesky** on the
    analyzer, using the same scoring as everything else.
 2. **Reddit snapshots** ([`scripts/reddit-snapshots.mjs`](scripts/reddit-snapshots.mjs)). Refreshes
    any subreddit in [`scripts/reddit-subreddits.txt`](scripts/reddit-subreddits.txt) whose snapshot is
    older than 20 hours, using the same code the browser runs. The list leads with trans creator
-   subreddits (25 added in December 2026: NSFW trans subreddits with at least 25,000 members,
-   several posts a day from many different posters, and rules that welcome creators' own posts;
-   repost and aggregator subreddits were left out), followed by general ones. The analyzer and the
-   planner load a snapshot when one exists and is under three days old, and offer to read the
-   subreddit live instead. Subreddits without a snapshot are read live once and kept in the
-   browser (IndexedDB): copies under 12 hours old open instantly, and copies up to 7 days old are
-   re-read in the background, one at a time, about 15 seconds after the analyzer or planner opens
-   (`refreshStaleReads` in [`site/js/sources.js`](site/js/sources.js)). It waits while the page
-   runs its own read, stops when the tab is hidden, offline or on a data saver, and refreshes at
-   most five per visit. Nothing about which subreddits a visitor uses leaves their browser except
-   the archive requests themselves, the same ones a manual read makes. Copies older than 7 days are
-   deleted, and the footer's "Forget the subreddits saved in this browser" button (shown only when
-   something is saved) deletes them all at once (`forgetSavedReads`).
+   subreddits, followed by general ones. Of the trans creator subreddits, 25 were added in December
+   2026: NSFW trans subreddits with at least 25,000 members, several posts a day from many
+   different posters, and rules that welcome creators' own posts. Repost and aggregator subreddits
+   were left out.
+
+   The analyzer and the planner load a snapshot when one exists and is under three days old, and
+   offer to read the subreddit live instead. Subreddits without a snapshot are read live once and
+   kept in the browser (IndexedDB). Copies under 12 hours old open instantly. Copies up to 7 days
+   old are re-read in the background, one at a time, about 15 seconds after the analyzer or planner
+   opens (`refreshStaleReads` in [`site/js/sources.js`](site/js/sources.js)). This background
+   refresh waits while the page runs its own read, stops when the tab is hidden, offline or on a
+   data saver, and refreshes at most five per visit. Nothing about which subreddits a visitor uses
+   leaves their browser except the archive requests themselves, which are the same ones a manual
+   read makes. Copies older than 7 days are deleted, and the footer's "Forget the subreddits saved
+   in this browser" button (shown only when something is saved) deletes them all at once
+   (`forgetSavedReads`).
 
 Results are force-pushed to the `data` branch as a single commit (so history doesn't grow), and
 the Pages workflow copies its `public/` folder into the site as `data/`. The `state/` folder (posts
@@ -197,17 +206,19 @@ Copy `./data/public` to `site/data` to see the results in a local server.
 
 ## Posting planner
 
-The [Planner](site/planner.html) takes up to 25 subreddits, reads each one (snapshots and browser
-copies all at once, the archive one subreddit at a time), and lays out a week of posts: each
-subreddit gets up to the chosen number of posts a week at its strongest hours, at most one a day,
-and no two subreddits share an hour. Every post has a link to Reddit's submit page and the
+The [Planner](site/planner.html) takes up to 25 subreddits and reads each one (snapshots and
+browser copies all at once, the archive one subreddit at a time). It then lays out a week of posts:
+each subreddit gets up to the chosen number of posts a week at its strongest hours, at most one a
+day, and no two subreddits share an hour. Every post links to Reddit's submit page and the
 subreddit's rules. The plan downloads as a spreadsheet (CSV) or as weekly calendar reminders
-(`.ics` in the chosen time zone), and the page link rebuilds it. Below the plan, a weekly heatmap
-shows each subreddit's best-time score with its top three hours and the planned hours ringed, and
-under it a best-times table gives each subreddit's top three hours as numbered chips in the
-heatmap's colors, a tag for what the times are based on (a strong or some pattern among the same
-posters, or the busiest hours), and its removal rate, tinted at 5% and 20%. On phones the table
-becomes one card per subreddit. The scheduling and file formats are in [`site/js/planner-core.js`](site/js/planner-core.js), with tests.
+(`.ics` in the chosen time zone), and the page link rebuilds it.
+
+Below the plan, a weekly heatmap shows each subreddit's best-time score with its top three hours
+and the planned hours ringed. Under the heatmap, a best-times table gives each subreddit's top
+three hours as numbered chips in the heatmap's colors, a tag for what the times are based on (a
+strong or some pattern among the same posters, or the busiest hours), and its removal rate, tinted
+at 5% and 20%. On phones the table becomes one card per subreddit. The scheduling and file formats
+are in [`site/js/planner-core.js`](site/js/planner-core.js), with tests.
 
 ## Other tools
 
@@ -216,14 +227,14 @@ limits at once (X uses the weighted rules from
 [twitter-text v3](https://github.com/twitter/twitter-text/blob/master/config/v3.json); Bluesky counts
 graphemes), a UTM link builder and Unicode font styles.
 
-Limits used, checked November 2026: X 280 (weighted), Bluesky 300 graphemes, Threads 500, Mastodon
+The limits, checked in November 2026, are: X 280 (weighted), Bluesky 300 graphemes, Threads 500, Mastodon
 500 (server default), Reddit title 300, Instagram caption 2,200, TikTok caption 4,000 in the app
 (2,200 through the posting API), LinkedIn post 3,000, Facebook 63,206, YouTube title 100 and
 description 5,000, Pinterest title 100 and description 800.
 
 ## Running it locally
 
-No build step and no dependencies.
+There is no build step and there are no dependencies.
 
 ```sh
 npm start          # serves site/ on http://localhost:8765
@@ -231,8 +242,8 @@ npm test           # unit tests (Node 22+ for the pipeline scripts, which use th
 npm run test:live  # hits the real APIs once per source
 ```
 
-Any static file server works; the site must be served over HTTP rather than opened as a file,
-because it uses ES modules.
+Any static file server works. The site uses ES modules, so it must be served over HTTP rather than
+opened as a file.
 
 ## Deploying
 

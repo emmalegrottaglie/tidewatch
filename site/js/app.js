@@ -23,7 +23,7 @@ const state = {
 };
 
 const hourText = (hr) => fmtHour(hr, { hour12 });
-const hourRange = (hr) => `${fmtHour(hr, { hour12, style: 'range' })} – ${fmtHour((hr + 1) % 24, { hour12, style: 'range' })}`;
+const hourRange = (hr) => `${fmtHour(hr, { hour12, style: 'range' })} to ${fmtHour((hr + 1) % 24, { hour12, style: 'range' })}`;
 const fmtPct = (v) => `${Math.round(v)}%`;
 /**
  * In a community, an hour's performance score is each post's rank measured against what its own
@@ -160,7 +160,7 @@ const MAPPABLE = [['likes', 'Likes / reactions'], ['comments', 'Comments / repli
 function showMapping(headers, mapping) {
   const box = $('mapping');
   const select = (name, label, value, allowNone = true) => {
-    const s = h('select', { name }, allowNone ? h('option', { value: '-1' }, '—') : null, headers.map((col, i) => h('option', { value: i, selected: i === value }, col || `Column ${i + 1}`)));
+    const s = h('select', { name }, allowNone ? h('option', { value: '-1' }, 'None') : null, headers.map((col, i) => h('option', { value: i, selected: i === value }, col || `Column ${i + 1}`)));
     return h('label', {}, label, s);
   };
   box.replaceChildren(
@@ -191,7 +191,7 @@ function runMappedImport() {
   const mapping = { date: Number(f.get('date')), text: Number(f.get('text')), url: Number(f.get('url')), order: f.get('order'), metrics };
   const posts = rowsToPosts(t.headers, t.rows, mapping, f.get('zone'));
   if (!posts.length) {
-    $('import-error').textContent = `None of the dates in “${t.headers[mapping.date]}” could be read. Pick the column that holds each post's publish time.`;
+    $('import-error').textContent = `Tidewatch couldn't read any of the dates in “${t.headers[mapping.date]}”. Pick the column that holds each post's publish time.`;
     $('import-error').hidden = false;
     return;
   }
@@ -324,12 +324,12 @@ function render({ animate = false } = {}) {
   if (data.snapshot) {
     const when = new Date(data.snapshot.fetchedAt).toLocaleString();
     noteNodes.unshift(h('p', {}, data.snapshot.kind === 'browser'
-      ? `Shown from your earlier read on ${when}, saved in this browser for 12 hours. `
-      : `Read from the archive on ${when} by the daily update. `,
+      ? `This is your earlier read from ${when}, saved in this browser for 12 hours. `
+      : `The daily update read this from the archive on ${when}. `,
       h('button', { type: 'button', class: 'link-button', onclick: () => start(state.source.id, state.query, { live: true }) }, 'Read it again now')));
   }
   const feedback = state.source.id === 'reddit' ? feedbackHref({ topic: 'times', sub: data.profile.name.replace(/^r\//, '') }) : null;
-  if (feedback && best) noteNodes.push(h('p', {}, 'Posted at these times? ', h('a', { href: feedback }, 'Tell us how it went'), ' to help improve them.'));
+  if (feedback && best) noteNodes.push(h('p', {}, 'Posted at these times? ', h('a', { href: feedback }, 'Tell us how it went'), ' so we can improve them.'));
   if (noteNodes.length) verdict.append(h('div', { class: 'notes' }, noteNodes));
   out.append(verdict);
 
@@ -490,7 +490,7 @@ function render({ animate = false } = {}) {
   const methodPanel = panel('How this was worked out', null,
     h('div', { class: 'notes' },
       h('p', {}, data.method),
-      h('p', {}, 'The best-time score blends two things: when the audience is active, and how well posts published at each hour did. Each post is ranked against the others (a post that beat 90% of them scores 90%) and, in a community, compared with what the same poster usually gets, so an hour isn’t credited just because a popular regular posts then. Each hour borrows from the same hour on other days, so one viral post can only move it so far. How posts did only counts when the pattern holds on different days and beats what chance produces; otherwise the score follows the audience, because more people online gives a new post more chances to be seen and upvoted.'),
+      h('p', {}, 'The best-time score combines when the audience is active with how well posts published at each hour did. Each post is ranked against the others (a post that beat 90% of them scores 90%) and, in a community, compared with what the same poster usually gets, so an hour isn’t credited just because a popular regular posts then. Each hour borrows from the same hour on other days, so one viral post can only move it so far. How posts did only counts when the pattern holds on different days and is stronger than chance would give. Otherwise the score follows the audience, because more people online gives a new post more chances to be seen and upvoted.'),
       h('p', {}, h('a', { href: 'method.html' }, 'Read the full method')),
       data.sourceCredit ? h('p', {}, 'Data: ', h('a', { href: data.sourceCredit.url, target: '_blank', rel: 'noopener noreferrer' }, data.sourceCredit.label), `, read ${new Date(data.snapshot?.fetchedAt ?? Date.now()).toLocaleString()}.`) : null));
   const phrasePanel = phraseSizes.length ? lower.shift() : null;
@@ -553,7 +553,7 @@ function removalNote({ total, reddit, moderator, redditShare }, name) {
   const parts = [];
   if (reddit) parts.push(`Reddit’s filters removed ${pct(reddit)} of the ${total.toLocaleString()} posts read from ${name} before anyone saw them`);
   if (moderator) parts.push(`${reddit ? 'its' : `${name}’s`} moderators removed ${pct(moderator)}`);
-  const warning = redditShare >= 0.2 ? ' That is a lot: if your posts there keep disappearing, it is likely the subreddit’s filter settings rather than your timing, and its moderators can tell you which filter caught them.' : '';
+  const warning = redditShare >= 0.2 ? ' That’s a lot. If your posts there keep disappearing, the subreddit’s filter settings are the likely cause, not your timing, and its moderators can tell you which filter caught them.' : '';
   return `${parts.join(', and ')}. Those posts are left out of the scores.${warning}`;
 }
 
@@ -567,7 +567,7 @@ function reliabilityNote(trust, audience) {
   }
   if (trust >= 1 / 3) return 'Posts from different days agree on which hours do best, so the pattern looks real.';
   if (trust > 0) return 'Posts from different days only partly agree on which hours do best, so treat these times as a rough guide.';
-  return 'Posts didn’t do consistently better at any particular hour, so there is no clear best time yet. Treat these as a rough guide.';
+  return 'Posts didn’t do consistently better at any particular hour, so there’s no clear best time yet. Treat these as a rough guide.';
 }
 
 function argmax(values) {
@@ -600,7 +600,7 @@ async function copyLink(button) {
     await navigator.clipboard.writeText(location.href);
     button.textContent = 'Link copied';
   } catch {
-    button.textContent = 'Copy failed — use the address bar';
+    button.textContent = 'Couldn’t copy. Use the address bar.';
   }
   setTimeout(() => { button.textContent = 'Copy link'; }, 2500);
 }

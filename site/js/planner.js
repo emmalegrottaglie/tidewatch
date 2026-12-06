@@ -11,7 +11,7 @@ initTheme();
 const MAX_SUBS = 25;
 const $ = (id) => document.getElementById(id);
 const hourText = (hr) => hourLabel(hr, { hour12 });
-const hourRange = (hr) => `${hourLabel(hr, { hour12, style: 'range' })} – ${hourLabel((hr + 1) % 24, { hour12, style: 'range' })}`;
+const hourRange = (hr) => `${hourLabel(hr, { hour12, style: 'range' })} to ${hourLabel((hr + 1) % 24, { hour12, style: 'range' })}`;
 
 /**
  * "r/traaansbiansAfterDark" with line-break chances between its words (lower case followed by
@@ -101,7 +101,7 @@ async function readAll() {
   const cancel = h('button', { type: 'button', class: 'btn btn-quiet', onclick: () => controller.abort() }, 'Stop reading');
   progressHost.replaceChildren(
     h('div', { class: 'planner-progress-head' }, h('h2', {}, 'Reading subreddits'), cancel),
-    h('p', { class: 'planner-hint' }, 'Popular subreddits load at once from the daily update; others take up to a minute each, one at a time so the archive keeps up. Results appear as each one finishes.'),
+    h('p', { class: 'planner-hint' }, 'Popular subreddits load straight away from the daily update. Others take up to a minute each and are read one at a time, so the archive can keep up. You’ll see results as each one finishes.'),
     h('ol', { class: 'progress-list' }, state.subs.map(progressRow)));
   progressHost.hidden = false;
   $('plan-go').disabled = true;
@@ -158,7 +158,7 @@ function confidence(r) {
   if (r.lowSample) return { level: 'few', label: 'Few posts', tip: 'Only a few posts could be scored, so treat these times as a rough guide.' };
   // trust: how far "the same posters do better at these hours" clears what chance gives for this
   // many posts. Without it the hours follow when the audience is active.
-  if (r.basis === 'best' && r.trust >= 1 / 3) return { level: 'strong', label: 'Strong pattern', tip: 'The same people did better posting at these hours, on different days, well beyond chance.' };
+  if (r.basis === 'best' && r.trust >= 1 / 3) return { level: 'strong', label: 'Strong pattern', tip: 'The same people did better posting at these hours, on different days, clearly more than chance would explain.' };
   if (r.basis === 'best' && r.trust > 0) return { level: 'some', label: 'Some pattern', tip: 'The same people did somewhat better at these hours; the times also lean on when people are online.' };
   return { level: 'busy', label: 'Busiest hours', tip: 'No hour reliably did better for the same poster, so these are the hours when the most people are online.' };
 }
@@ -247,10 +247,10 @@ function render() {
   host.replaceChildren(...[
     h('div', { class: 'planner-head' },
       h('div', {}, h('h2', {}, 'Your week'),
-        h('p', {}, `${plan.length} posts across ${analyzed.length} subreddit${analyzed.length === 1 ? '' : 's'}, each at one of its strongest hours, no more than one a day per subreddit and never two at the same hour. Times are in ${state.timeZone}.`)),
+        h('p', {}, `${plan.length} posts across ${analyzed.length} subreddit${analyzed.length === 1 ? '' : 's'}, each at one of its strongest hours. You’ll never have more than one a day in the same subreddit, or two at the same hour. Times are in ${state.timeZone}.`)),
       actions),
     h('div', { class: 'plan-week' }, days),
-    h('p', { class: 'planner-hint' }, 'Peak is within 10% of that subreddit’s best hour of the week, Strong within 30%. Check each subreddit’s rules before posting: many allow one post a day, and some need verification first.'),
+    h('p', { class: 'planner-hint' }, 'Peak means within 10% of that subreddit’s best hour of the week, and Strong means within 30%. Check each subreddit’s rules before posting: many allow one post a day, and some need verification first.'),
     analyzed.length ? heatPanel(analyzed, plan, now) : null,
     h('section', { class: 'panel planner-summary' },
       h('div', { class: 'panel-head' }, h('h3', {}, 'Best times by subreddit'), h('p', {}, 'Each subreddit’s three strongest hours, numbered like the heatmap.')),
@@ -282,7 +282,7 @@ function heatPanel(analyzed, plan, now) {
     const ranks = new Map(rankSlots(scores, 3).map((s, i) => [s.slot, i + 1]));
     desc.textContent = r.basis === 'best'
       ? `Every hour of the week for r/${name}. The stronger the blue, the better; #1 to #3 are its strongest hours, and ringed hours are in your plan.`
-      : `Every hour of the week for r/${name}, from when it is most active. The stronger the blue, the busier; ringed hours are in your plan.`;
+      : `Every hour of the week for r/${name}, based on when it is most active. The stronger the blue, the busier; ringed hours are in your plan.`;
     renderHeatmap(host, {
       values: scores,
       ranks,
@@ -312,7 +312,7 @@ async function copyLink(button) {
     await navigator.clipboard.writeText(location.href);
     button.textContent = 'Link copied';
   } catch {
-    button.textContent = 'Copy failed — use the address bar';
+    button.textContent = 'Couldn’t copy. Use the address bar.';
   }
   setTimeout(() => { button.textContent = 'Copy link to this plan'; }, 2500);
 }
