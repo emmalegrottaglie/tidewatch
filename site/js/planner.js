@@ -163,6 +163,23 @@ function confidence(r) {
   return { level: 'busy', label: 'Busiest hours', tip: 'No hour reliably did better for the same poster, so these are the hours when the most people are online.' };
 }
 
+/** Key for the tags in the best-times table, listing only the ones that appear in it. */
+const TAG_KEY = [
+  ['strong', 'Strong pattern', 'the same people did clearly better posting at these hours'],
+  ['some', 'Some pattern', 'the same people did somewhat better at these hours; the times also lean on when people are online'],
+  ['busy', 'Busiest hours', 'no hour did reliably better, so these are when the most people are online'],
+  ['few', 'Few posts', 'too few posts to go on, so treat these times as a rough guide'],
+];
+function tagKey(analyzed) {
+  const levels = new Set(analyzed.map(({ r }) => confidence(r).level));
+  const rows = TAG_KEY.filter(([level]) => levels.has(level))
+    .map(([level, label, text]) => h('div', {}, h('dt', {}, h('span', { class: `tag tag-${level}` }, label)), h('dd', {}, text)));
+  if (analyzed.some(({ r }) => r.removals?.redditShare >= 0.2)) {
+    rows.push(h('div', {}, h('dt', {}, h('span', { class: 'tag tag-removed-high' }, '20%+')), h('dd', {}, 'Reddit’s filters remove many posts there, whatever the time')));
+  }
+  return rows.length ? h('dl', { class: 'tag-key' }, rows) : null;
+}
+
 /** Removal share as a colored tag: low, notable (5% or more) or high (20% or more). */
 function removalTag(removals) {
   if (!removals) return h('span', { class: 'tag tag-none', title: 'Not recorded in this copy yet; it appears after the next daily update or a fresh read.' }, '—');
@@ -257,10 +274,7 @@ function render() {
       h('div', { class: 'table-scroll' }, h('table', { class: 'data' },
         h('thead', {}, h('tr', {}, ['Subreddit', 'Best times', 'Based on', 'Removed by Reddit', ''].map((c, i) => h('th', { scope: 'col', class: i >= 3 ? 'num' : null }, c)))),
         h('tbody', {}, summaryRows))),
-      h('dl', { class: 'tag-key' },
-        h('div', {}, h('dt', {}, h('span', { class: 'tag tag-strong' }, 'Strong pattern')), h('dd', {}, 'the same people did better posting at these hours')),
-        h('div', {}, h('dt', {}, h('span', { class: 'tag tag-busy' }, 'Busiest hours')), h('dd', {}, 'no hour did reliably better, so these are when the most people are online')),
-        h('div', {}, h('dt', {}, h('span', { class: 'tag tag-removed-high' }, '20%+')), h('dd', {}, 'Reddit’s filters remove many posts there, whatever the time'))),
+      tagKey(analyzed),
       feedbackHref() ? h('p', { class: 'panel-foot' }, h('span', {}, 'Posted at these times? ', h('a', { href: feedbackHref({ topic: 'times' }) }, 'Tell us how it went'), ', or suggest a subreddit to load every day.')) : null),
     failed.length ? h('div', { class: 'notice' }, h('strong', {}, 'Left out of the plan: '),
       failed.map((f, i) => [i ? '; ' : '', `r/${f.name} (${f.error})`])) : null].filter(Boolean));
