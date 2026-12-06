@@ -318,3 +318,13 @@ test('bestTimes fills hours the activity never covered from the same hour on oth
   const b = bestTimes({ valid: false }, { rate }, { audience: true });
   assert.equal(b.score[1 * 24 + 21], 100);
 });
+
+test('removalStats counts removals by who removed them, only when the data records them', async () => {
+  const { removalStats } = await import('../site/js/analysis.js');
+  assert.equal(removalStats({ posts: [post(at(0, 1), 3)] }), null);
+  const data = { removalInfo: true, posts: [
+    post(at(0, 1), 1, { removed: 'reddit' }), post(at(0, 2), 1, { removed: 'reddit' }),
+    post(at(0, 3), 5, { removed: 'moderator' }), post(at(0, 4), 9), post(at(0, 5), 2, { author: 'AutoModerator' }),
+  ] };
+  assert.deepEqual(removalStats(data), { total: 4, reddit: 2, moderator: 1, redditShare: 0.5, moderatorShare: 0.25 });
+});

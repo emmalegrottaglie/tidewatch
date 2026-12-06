@@ -159,6 +159,18 @@ function pooledGrid(slots, ranks, { prior, pool }) {
   return { score, counts: sCounts, rawCounts: counts };
 }
 
+/**
+ * How many of the posts read were removed, and by whom (see removalOf in sources.js). Null when
+ * the data doesn't record removals (other platforms, and Reddit copies saved before December 2026).
+ */
+export function removalStats(data) {
+  if (!data?.removalInfo) return null;
+  const posts = (data.posts || []).filter((p) => p.author !== 'AutoModerator');
+  const count = (who) => posts.filter((p) => p.removed === who).length;
+  const total = posts.length;
+  return { total, reddit: count('reddit'), moderator: count('moderator'), redditShare: total ? count('reddit') / total : 0, moderatorShare: total ? count('moderator') / total : 0 };
+}
+
 /** Pearson correlation; 0 when either side has no variation. */
 export function correlation(xs, ys) {
   const n = xs.length;
@@ -529,6 +541,7 @@ export function analyze(data, { timeZone, metric = 'engagement', now = Date.now(
     perDay: bestPerDay(rankingScores),
     rankingScores,
     medianValue: median(eligible.map((p) => metricValue(p, metric))),
+    removals: removalStats(data),
     sites: groupBy(eligible, (p) => p.domain, metric).slice(0, 50),
     tags: groupBy(eligible, (p) => p.tags, metric).slice(0, 50),
     phrases: phrases(eligible.length ? eligible : all),

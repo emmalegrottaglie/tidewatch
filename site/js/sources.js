@@ -184,7 +184,7 @@ export { formatCount };
 /** How long one page of posts lasted just before the settled cutoff, from a single probe read. */
 async function postPageSpan(params, signal) {
   const before = Math.floor((Date.now() - REDDIT_SETTLED_HOURS * 3600_000) / 1000);
-  const probe = (await getJSON(`${ARCTIC}/posts/search?${new URLSearchParams({ ...params, sort: 'desc', before: String(before) })}`, { signal })).data || [];
+  const probe = (await getJSON(`${ARCTIC}/posts/search?${new URLSearchParams({ ...params, fields: 'created_utc', sort: 'desc', before: String(before) })}`, { signal })).data || [];
   return { count: probe.length, span: probe.length > 1 ? (probe[0].created_utc - probe[probe.length - 1].created_utc) * 1000 : DAY };
 }
 
@@ -381,6 +381,18 @@ const reddit = {
   },
 };
 
+/**
+ * Who removed a post, from the archive's removed_by_category as recorded when it first read the
+ * post (usually within a minute of posting): 'reddit' for Reddit's sitewide filters and safety
+ * teams, 'moderator' for the subreddit's moderators and AutoModerator, or null when it is up
+ * (or its author deleted it, which says nothing about filtering).
+ */
+export function removalOf(category) {
+  if (['reddit', 'anti_evil_ops', 'community_ops', 'content_takedown', 'copyright_takedown'].includes(category)) return 'reddit';
+  if (['moderator', 'automod_filtered'].includes(category)) return 'moderator';
+  return null;
+}
+
 async function readSubreddit(name, { signal, onProgress }) {
   const end = Date.now();
   const metaBody = await getJSON(`${ARCTIC}/subreddits/search?${new URLSearchParams({ subreddit: name, fields: 'display_name,subscribers,public_description,created_utc' })}`, { signal });
@@ -388,7 +400,10 @@ async function readSubreddit(name, { signal, onProgress }) {
   if (!meta) throw new SourceError(`No subreddit called r/${name} in the archive. Check the spelling.`);
 
   const sub = meta.display_name;
-  const postParams = { subreddit: sub, limit: '100', fields: 'id,created_utc,title,url,link_flair_text,author,over_18,score,num_comments' };
+  // Posts are read as full records: the archive's `fields` filter can't return removed_by_category,
+  // which says whether Reddit's filters or the moderators removed a post. That makes post pages
+  // about 19 times larger (roughly 2 MB compressed for 1,800 posts); only the fields below are kept.
+  const postParams = { subreddit: sub, limit: '100' };
   const commentParams = { subreddit: sub, limit: 'auto', fields: 'created_utc' };
   // Many short comment lanes spread the reads over the whole window, so every weekday and hour
   // gets sampled several times instead of a few long stretches.
@@ -421,17 +436,21 @@ async function readSubreddit(name, { signal, onProgress }) {
     seen.add(p.id);
     const isSelf = !p.url || /reddit\.com\/r\/[^/]+\/comments\//.test(p.url);
     const host = isSelf ? 'Text post' : hostOf(p.url);
+    const removed = removalOf(p.removed_by_category);
     posts.push({
       id: p.id,
       createdAt: p.created_utc * 1000,
       metrics: { upvotes: Math.max(0, p.score || 0), comments: p.num_comments || 0 },
+      ...(removed ? { removed } : {}),
       title: p.title,
       url: `https://www.reddit.com/r/${sub}/comments/${p.id}/`,
       domain: host === 'i.redd.it' || host === 'v.redd.it' || host === 'reddit.com' ? (host === 'v.redd.it' ? 'Reddit video' : host === 'i.redd.it' ? 'Reddit image' : 'Reddit gallery') : host,
       tags: p.link_flair_text ? [p.link_flair_text] : [],
       author: p.author,
       // Scheduled AutoModerator threads would teach us when the mods post, not when people engage.
-      excludeFromPerformance: p.author === 'AutoModerator',
+      // A removed post that never got past 1 point was never really seen, so its score says
+      // nothing about its hour; one that scored more was approved or seen before removal.
+      excludeFromPerformance: p.author === 'AutoModerator' || (Boolean(removed) && (p.score || 0) <= 1),
     });
   }
   const notes = [];
@@ -458,6 +477,7 @@ async function readSubreddit(name, { signal, onProgress }) {
       ],
     },
     posts,
+    removalInfo: true, // posts carry `removed` (older saved copies and snapshots don't)
     minAgeHours: REDDIT_SETTLED_HOURS,
     activity,
     audience: true,

@@ -147,6 +147,12 @@ async function readAll() {
 }
 
 /* ---------- plan ---------- */
+/** Share of posts removed, as a whole percentage ("<1%" for a few, "0%" for none). */
+function removedShare(share) {
+  if (share === 0) return '0%';
+  return share < 0.01 ? '<1%' : `${Math.round(share * 100)}%`;
+}
+
 function confidence(r) {
   if (r.lowSample) return 'Low: few posts to go on';
   if (r.basis !== 'best') return 'Follows when people are active';
@@ -222,6 +228,7 @@ function render() {
       h('td', {}, r.top.slice(0, 3).map((s) => `${DAYS[s.day].slice(0, 3)} ${hourText(s.hour)}`).join(', ')),
       h('td', { class: 'num' }, members),
       h('td', { class: 'num' }, r.counts.eligible.toLocaleString()),
+      h('td', { class: 'num', title: r.removals ? `${r.removals.reddit.toLocaleString()} of ${r.removals.total.toLocaleString()} posts read` : 'Not recorded in this copy; read the subreddit again to see it' }, r.removals ? removedShare(r.removals.redditShare) : '—'),
       h('td', {}, confidence(r)),
       h('td', {}, h('a', { href: `./?source=reddit&q=${encodeURIComponent(name)}` }, 'Full analysis')));
   });
@@ -234,9 +241,9 @@ function render() {
     h('div', { class: 'plan-week' }, days),
     h('p', { class: 'planner-hint' }, 'Peak is within 10% of that subreddit’s best hour of the week, Strong within 30%. Check each subreddit’s rules before posting: many allow one post a day, and some need verification first.'),
     h('section', { class: 'panel planner-summary' },
-      h('div', { class: 'panel-head' }, h('h3', {}, 'Best times by subreddit'), h('p', {}, 'The three strongest hours of the week for each subreddit, and how sure the pattern is.')),
+      h('div', { class: 'panel-head' }, h('h3', {}, 'Best times by subreddit'), h('p', {}, 'The three strongest hours of the week for each subreddit, how sure the pattern is, and how many of the posts read there Reddit’s filters removed. A high share means new posts there often never show up, whatever the time.')),
       h('div', { class: 'table-scroll' }, h('table', { class: 'data' },
-        h('thead', {}, h('tr', {}, ['Subreddit', 'Best times', 'Members', 'Posts read', 'Confidence', ''].map((c, i) => h('th', { scope: 'col', class: i === 2 || i === 3 ? 'num' : null }, c)))),
+        h('thead', {}, h('tr', {}, ['Subreddit', 'Best times', 'Members', 'Posts read', 'Removed by Reddit', 'Confidence', ''].map((c, i) => h('th', { scope: 'col', class: i >= 2 && i <= 4 ? 'num' : null }, c)))),
         h('tbody', {}, summaryRows))),
       feedbackHref() ? h('p', { class: 'panel-foot' }, h('span', {}, 'Posted at these times? ', h('a', { href: feedbackHref({ topic: 'times' }) }, 'Tell us how it went'), ', or suggest a subreddit to load every day.')) : null),
     failed.length ? h('div', { class: 'notice' }, h('strong', {}, 'Left out of the plan: '),

@@ -319,6 +319,7 @@ function render({ animate = false } = {}) {
   else if (r.best?.performance) notes.push(reliabilityNote(r.trust, r.best.audience));
   const minAge = data.minAgeHours ?? 24;
   if (minAge > 0 && r.counts.fetched > r.counts.eligible) notes.push(`Posts from the last ${minAge === 24 ? '24 hours' : `${minAge / 24} days`} are still collecting interactions, so they are left out of the scores.`);
+  if (r.removals?.total) notes.push(removalNote(r.removals, name));
   const noteNodes = notes.map((n) => h('p', {}, n));
   if (data.snapshot) {
     const when = new Date(data.snapshot.fetchedAt).toLocaleString();
@@ -543,6 +544,17 @@ function groupTable(title, desc, colName, rows, metricLabel) {
   });
   const body2 = chartHost ? h('div', {}, h('p', { class: 'chart-caption' }, `Average ${metricLabel.toLowerCase()} for each ${colName.toLowerCase()} with at least 3 posts, highest first.`), chartHost, table) : table;
   return { panel: panel(title, desc, body2, rows.length > pageSize ? pager : null), drawChart };
+}
+
+/** How often posts here were removed, and that never-seen removed posts are left out of the scores. */
+function removalNote({ total, reddit, moderator, redditShare }, name) {
+  const pct = (n) => (n / total < 0.01 ? 'under 1%' : `${Math.round((n / total) * 100)}%`);
+  if (!reddit && !moderator) return `None of the ${total.toLocaleString()} posts read from ${name} were removed by Reddit’s filters or its moderators.`;
+  const parts = [];
+  if (reddit) parts.push(`Reddit’s filters removed ${pct(reddit)} of the ${total.toLocaleString()} posts read from ${name}`);
+  if (moderator) parts.push(`${reddit ? 'its' : `${name}’s`} moderators removed ${pct(moderator)}`);
+  const warning = redditShare >= 0.2 ? ' That is a lot: if your posts there keep disappearing, it is likely the subreddit’s filter settings rather than your timing, and its moderators can tell you which filter caught them.' : '';
+  return `${parts.join(', and ')}. Removed posts that were never seen are left out of the scores.${warning}`;
 }
 
 /** Plain-language verdict on whether posts did consistently better at some hours (see scoreSlots). */

@@ -56,6 +56,11 @@ The main heatmap is a **best-time score** (0-100, 100 = best hour of the week) t
 the audience is active with how well posts published at each hour did.
 
 1. Posts younger than 24 hours (48 on Reddit) are excluded; they are still collecting interactions.
+   So are Reddit posts that Reddit's filters or the moderators removed and that never got past 1
+   point, since nobody saw them. The share of posts Reddit's filters removed is shown in the
+   analysis notes and in the planner's best-times table (`removalStats`). Removal status
+   (`removed_by_category`) only comes with the archive's full post records, so post reads fetch
+   whole records, about 19 times larger than the trimmed fields used before.
 2. Each post gets its percentile rank among all posts read (the share of posts it beat, ties split),
    which is graded but bounded and indifferent to how skewed the platform's numbers are. In a
    community the rank is then measured against its author's usual rank on their other posts

@@ -104,3 +104,13 @@ test('dueSubreddits refreshes missing and stale snapshots, oldest first', () => 
   const index = { subs: { a: { fetchedAt: now - 30 * HOUR }, b: { fetchedAt: now - HOUR }, c: { fetchedAt: now - 50 * HOUR } } };
   assert.deepEqual(dueSubreddits(['A', 'b', 'c', 'new'], index, now, 20 * HOUR), ['new', 'c', 'A']);
 });
+
+test('removalOf sorts the archive\'s removal categories into Reddit and moderators', async () => {
+  const { removalOf } = await import('../site/js/sources.js');
+  assert.equal(removalOf('reddit'), 'reddit');
+  assert.equal(removalOf('anti_evil_ops'), 'reddit');
+  assert.equal(removalOf('moderator'), 'moderator');
+  assert.equal(removalOf('automod_filtered'), 'moderator');
+  assert.equal(removalOf('deleted'), null);
+  assert.equal(removalOf(null), null);
+});

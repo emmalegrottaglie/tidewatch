@@ -59,8 +59,16 @@ rotated across four weeks.
 week is divided by how many times it occurs in the period read (its exposure), so a window with two
 Tuesdays and one Wednesday does not make Tuesday look busier.
 
-**Exclusions.** AutoModerator posts (scheduled, so they describe the moderators' habits) and posts
-under 48 hours old.
+**Exclusions.** AutoModerator posts (scheduled, so they describe the moderators' habits), posts
+under 48 hours old, and removed posts that never scored above 1 point. The archive records, when it
+first reads a post (usually within a minute), whether Reddit's sitewide filters or the subreddit's
+moderators removed it. A removed post that stayed at 1 point was never seen, so its rank would count
+as a flop at its hour although no one had the chance to vote; a removed post with more points was
+approved or seen before removal and is kept. Removal is common in some creator subreddits: in a read
+of r/transgoonergirls on 6 December 2026, Reddit's filters had removed 448 of 1,854 posts (24%) and
+moderators 103 (6%). Snapshots and reads from before December 2026 do not record removals. The
+archive only returns the removal field with full post records, which makes post reads about 19 times
+larger.
 
 **Time zone.** Every timestamp is placed in an hour of the week in the viewer's chosen IANA time
 zone, so daylight saving is handled by the platform's time-zone database rather than a fixed offset.
