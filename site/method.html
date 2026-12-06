@@ -22,6 +22,7 @@
       <nav class="site-nav" aria-label="Main">
         <a href="./">Analyzer</a>
         <a href="planner.html">Planner</a>
+        <a href="account.html">Account</a>
         <a href="tools.html">Tools</a>
         <a href="method.html" aria-current="page">How it works</a>
         <a href="https://github.com/emmalegrottaglie/tidewatch">Source</a>
@@ -92,6 +93,9 @@
 
       <h2>The planner</h2>
       <p>The <a href="planner.html">Planner</a> runs the same analysis for a list of subreddits and lays out a week: each subreddit gets its strongest hours, no more than one post a day each, and never two subreddits in the same hour. A heatmap under the plan shows each subreddit's whole week, with its planned hours ringed.</p>
+
+      <h2>Account check</h2>
+      <p>The <a href="account.html">Account</a> page looks at one Reddit account instead of one subreddit. It reads the account's public posts from the last 90 days and compares each with the other posts in its own subreddit, so a post in a huge subreddit and one in a small subreddit can be compared fairly. It then shows where the account does better or worse than most, how often its posts were removed, how kinds of posts, times of day and title lengths compare, and suggestions that each rest on at least three posts. It can't tell you why a post did well, and with a few dozen posts the time-of-day numbers are rough. Reddit's trust score (CQS) can't be read from outside Reddit; the page explains the levels and links to r/WhatIsMyCQS, where a bot tells you yours.</p>
 
       <h2>What it can't tell you</h2>
       <p>These are patterns in past posts, not a promise. A good hour for a community is partly a good hour because people already post then; what you post matters more than when. Small accounts produce noisy results, and the page warns when the sample is small. Counts on federated platforms (Mastodon, Lemmy) only include what the server you query has heard about.</p>

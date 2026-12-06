@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Account check — Tidewatch</title>
+  <meta name="description" content="Enter a Reddit username to see which subreddits, kinds of posts and hours work best for that account, how often its posts get removed, and what to try next. Free and open source.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/main.css">
+  <script>try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch{}</script>
+  <style>
+    .account-form { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: end; margin-top: 24px; }
+    .account-form label { display: grid; gap: 4px; font-weight: 600; }
+    .account-form .input { min-width: min(100%, 260px); }
+    .account-results { display: grid; gap: 24px; padding-bottom: 40px; }
+    .account-progress { color: var(--ink-2); padding: 8px 0 24px; }
+    .account-headline { font-size: 1.15rem; max-width: 70ch; }
+    .account-headline strong { font-weight: 600; }
+    .beat { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+    .beat i { display: block; width: 80px; height: 8px; border-radius: 4px; background: var(--empty, var(--rule)); overflow: hidden; }
+    .beat i b { display: block; height: 100%; background: var(--s5, var(--ink-2)); }
+    .suggestions { display: grid; gap: 10px; max-width: 80ch; }
+    .suggestions p { padding-left: 14px; border-left: 3px solid var(--accent-strong); color: var(--ink-2); }
+    .suggestions p.warn { border-left-color: var(--danger); }
+    .suggestions p.good { border-left-color: var(--flag-blue); }
+    .cqs-levels { display: grid; gap: 6px; margin: 10px 0; padding-left: 20px; color: var(--ink-2); }
+    .account-grid { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+    .top-posts { display: grid; gap: 8px; padding-left: 20px; }
+    .muted { color: var(--ink-3); font-size: 0.92rem; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="./">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="currentColor"/><path d="M4 20c3 0 3-3 6-3s3 3 6 3 3-3 6-3 3 3 6 3" fill="none" stroke="var(--paper)" stroke-width="2.4" stroke-linecap="round"/><circle cx="22" cy="10" r="3.2" fill="#f9ad26"/></svg>
+        Tidewatch
+      </a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="./">Analyzer</a>
+        <a href="planner.html">Planner</a>
+        <a href="account.html" aria-current="page">Account</a>
+        <a href="tools.html">Tools</a>
+        <a href="method.html">How it works</a>
+        <a href="https://github.com/emmalegrottaglie/tidewatch">Source</a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch color theme">Theme</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <h1>How is your account doing?</h1>
+      <p class="lede">Enter a Reddit username to see where its posts do best, which kinds of posts and hours work for it, how often its posts get removed, and what to try next. It compares each post with the other posts in its subreddit, so you can see where you stand out and where you blend in.</p>
+      <form class="account-form" id="account-form" novalidate>
+        <label>Reddit username <input class="input" id="account-user" name="user" type="text" placeholder="u/yourname" autocomplete="off" spellcheck="false" maxlength="23"></label>
+        <label>Time zone <select id="account-tz" class="input"></select></label>
+        <button class="btn btn-primary" type="submit" id="account-go">Check this account</button>
+      </form>
+      <p class="field-error" id="account-error" role="alert" hidden></p>
+    </section>
+
+    <section id="account-progress" class="account-progress" aria-live="polite" hidden></section>
+    <section id="account-results" class="account-results" hidden></section>
+
+    <section class="panel" id="cqs">
+      <div class="panel-head"><h2>Your Contributor Quality Score</h2><p>Reddit gives every account a hidden trust score, and subreddits can use it to filter posts automatically.</p></div>
+      <p>Reddit doesn't show the score anywhere a website can read it, so Tidewatch can't check it for you. You can see yours by posting anything in <a href="https://www.reddit.com/r/WhatIsMyCQS/" target="_blank" rel="noopener noreferrer">r/WhatIsMyCQS</a>: a bot there replies within a minute with your level.</p>
+      <ul class="cqs-levels">
+        <li><strong>Highest or high:</strong> Reddit trusts the account. If posts still get removed, the cause is usually a subreddit's rules or filters, not your account.</li>
+        <li><strong>Moderate:</strong> fine for most subreddits, but the strictest ones may hold your posts back.</li>
+        <li><strong>Low or lowest:</strong> subreddits using Reddit's reputation filter will hide many of your posts. Commenting and posting where you aren't filtered, without links, raises it over time.</li>
+      </ul>
+      <p class="muted">The levels come from Reddit; the explanations are what moderators and posters report, since Reddit doesn't publish how the score works.</p>
+    </section>
+
+    <p class="muted" style="margin: 24px 0 64px;">Tidewatch reads public posts from the Arctic Shift archive, the same ones anyone can see on a Reddit profile. Any username can be checked, nothing is stored, and the username stays in your browser.</p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Tidewatch is open source under the MIT license. Reddit data comes from the Arctic Shift archive and stays in your browser.</p>
+      <p><a href="method.html">How it works</a>&emsp;<a href="https://github.com/emmalegrottaglie/tidewatch">GitHub</a></p>
+    </div>
+  </footer>
+  <script type="module" src="js/account.js"></script>
+</body>
+</html>

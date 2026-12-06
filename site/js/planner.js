@@ -153,14 +153,22 @@ function removedShare(share) {
   return share < 0.01 ? '<1%' : `${Math.round(share * 100)}%`;
 }
 
+/** Where a subreddit's best times come from: { level, label, tip } for a colored tag. */
 function confidence(r) {
-  if (r.lowSample) return 'Low: few posts to go on';
-  if (r.basis !== 'best') return 'Follows when people are active';
+  if (r.lowSample) return { level: 'few', label: 'Few posts', tip: 'Only a few posts could be scored, so treat these times as a rough guide.' };
   // trust: how far "the same posters do better at these hours" clears what chance gives for this
   // many posts. Without it the hours follow when the audience is active.
-  if (r.trust >= 1 / 3) return 'High: same posters do better then';
-  if (r.trust > 0) return 'Medium';
-  return 'Follows when people are active';
+  if (r.basis === 'best' && r.trust >= 1 / 3) return { level: 'strong', label: 'Strong pattern', tip: 'The same people did better posting at these hours, on different days, well beyond chance.' };
+  if (r.basis === 'best' && r.trust > 0) return { level: 'some', label: 'Some pattern', tip: 'The same people did somewhat better at these hours; the times also lean on when people are online.' };
+  return { level: 'busy', label: 'Busiest hours', tip: 'No hour reliably did better for the same poster, so these are the hours when the most people are online.' };
+}
+
+/** Removal share as a colored tag: low, notable (5% or more) or high (20% or more). */
+function removalTag(removals) {
+  if (!removals) return h('span', { class: 'tag tag-none', title: 'Not recorded in this copy yet; it appears after the next daily update or a fresh read.' }, '—');
+  const share = removals.redditShare;
+  const level = share >= 0.2 ? 'high' : share >= 0.05 ? 'mid' : 'low';
+  return h('span', { class: `tag tag-removed-${level}`, title: `Reddit's filters removed ${removals.reddit.toLocaleString()} of ${removals.total.toLocaleString()} posts read before anyone saw them.` }, removedShare(share));
 }
 
 // Analyses are kept per subreddit read and settings, so switching the heatmap's subreddit redraws
@@ -222,15 +230,18 @@ function render() {
 
   const summaryRows = analyzed.map(({ name, data, r }) => {
     const l = redditLinks(name);
-    const members = data.profile.stats?.find((s) => s.label === 'Members')?.value ?? '—';
+    const members = data.profile.stats?.find((s) => s.label === 'Members')?.value;
+    const conf = confidence(r);
     return h('tr', {},
-      h('th', { scope: 'row' }, h('a', { href: l.open, target: '_blank', rel: 'noopener noreferrer' }, subName(name))),
-      h('td', {}, r.top.slice(0, 3).map((s) => `${DAYS[s.day].slice(0, 3)} ${hourText(s.hour)}`).join(', ')),
-      h('td', { class: 'num' }, members),
-      h('td', { class: 'num' }, r.counts.eligible.toLocaleString()),
-      h('td', { class: 'num', title: r.removals ? `${r.removals.reddit.toLocaleString()} of ${r.removals.total.toLocaleString()} posts read` : 'Not recorded in this copy; read the subreddit again to see it' }, r.removals ? removedShare(r.removals.redditShare) : '—'),
-      h('td', {}, confidence(r)),
-      h('td', {}, h('a', { href: `./?source=reddit&q=${encodeURIComponent(name)}` }, 'Full analysis')));
+      h('th', { scope: 'row' },
+        h('a', { href: l.open, target: '_blank', rel: 'noopener noreferrer' }, subName(name)),
+        h('span', { class: 'sub-meta' }, `${members ? `${members} members, ` : ''}${r.counts.eligible.toLocaleString()} posts read`)),
+      // The same #1 to #3 marks as the heatmap above, darkest first.
+      h('td', {}, h('ol', { class: 'time-chips', 'aria-label': 'Best times, strongest first' },
+        r.top.slice(0, 3).map((s, i) => h('li', { class: `chip chip-${i + 1}` }, h('span', { class: 'chip-rank', 'aria-hidden': 'true' }, String(i + 1)), `${DAYS[s.day].slice(0, 3)} ${hourText(s.hour)}`)))),
+      h('td', { 'data-label': 'Based on' }, h('span', { class: `tag tag-${conf.level}`, title: conf.tip }, conf.label)),
+      h('td', { class: 'num', 'data-label': 'Removed by Reddit' }, removalTag(r.removals)),
+      h('td', { class: 'num' }, h('a', { href: `./?source=reddit&q=${encodeURIComponent(name)}`, 'aria-label': `Full analysis of r/${name}` }, 'Details')));
   });
 
   host.replaceChildren(...[
@@ -240,15 +251,19 @@ function render() {
       actions),
     h('div', { class: 'plan-week' }, days),
     h('p', { class: 'planner-hint' }, 'Peak is within 10% of that subreddit’s best hour of the week, Strong within 30%. Check each subreddit’s rules before posting: many allow one post a day, and some need verification first.'),
+    analyzed.length ? heatPanel(analyzed, plan, now) : null,
     h('section', { class: 'panel planner-summary' },
-      h('div', { class: 'panel-head' }, h('h3', {}, 'Best times by subreddit'), h('p', {}, 'The three strongest hours of the week for each subreddit, how sure the pattern is, and how many of the posts read there Reddit’s filters removed before anyone saw them. A high share means new posts there often never show up, whatever the time.')),
+      h('div', { class: 'panel-head' }, h('h3', {}, 'Best times by subreddit'), h('p', {}, 'Each subreddit’s three strongest hours, numbered like the heatmap.')),
       h('div', { class: 'table-scroll' }, h('table', { class: 'data' },
-        h('thead', {}, h('tr', {}, ['Subreddit', 'Best times', 'Members', 'Posts read', 'Removed by Reddit', 'Confidence', ''].map((c, i) => h('th', { scope: 'col', class: i >= 2 && i <= 4 ? 'num' : null }, c)))),
+        h('thead', {}, h('tr', {}, ['Subreddit', 'Best times', 'Based on', 'Removed by Reddit', ''].map((c, i) => h('th', { scope: 'col', class: i >= 3 ? 'num' : null }, c)))),
         h('tbody', {}, summaryRows))),
+      h('dl', { class: 'tag-key' },
+        h('div', {}, h('dt', {}, h('span', { class: 'tag tag-strong' }, 'Strong pattern')), h('dd', {}, 'the same people did better posting at these hours')),
+        h('div', {}, h('dt', {}, h('span', { class: 'tag tag-busy' }, 'Busiest hours')), h('dd', {}, 'no hour did reliably better, so these are when the most people are online')),
+        h('div', {}, h('dt', {}, h('span', { class: 'tag tag-removed-high' }, '20%+')), h('dd', {}, 'Reddit’s filters remove many posts there, whatever the time'))),
       feedbackHref() ? h('p', { class: 'panel-foot' }, h('span', {}, 'Posted at these times? ', h('a', { href: feedbackHref({ topic: 'times' }) }, 'Tell us how it went'), ', or suggest a subreddit to load every day.')) : null),
     failed.length ? h('div', { class: 'notice' }, h('strong', {}, 'Left out of the plan: '),
-      failed.map((f, i) => [i ? '; ' : '', `r/${f.name} (${f.error})`])) : null,
-    analyzed.length ? heatPanel(analyzed, plan, now) : null].filter(Boolean));
+      failed.map((f, i) => [i ? '; ' : '', `r/${f.name} (${f.error})`])) : null].filter(Boolean));
   drawHeat?.();
 }
 
@@ -266,7 +281,7 @@ function heatPanel(analyzed, plan, now) {
     const planned = new Set(plan.filter((e) => e.name === name).map((e) => e.slot));
     const ranks = new Map(rankSlots(scores, 3).map((s, i) => [s.slot, i + 1]));
     desc.textContent = r.basis === 'best'
-      ? `Every hour of the week for r/${name}, from its best-time score: when its audience is active, plus how much better the same people did when posting then, where that holds up. The stronger the blue, the better; #1 to #3 are its strongest hours and ringed hours are in your plan.`
+      ? `Every hour of the week for r/${name}. The stronger the blue, the better; #1 to #3 are its strongest hours, and ringed hours are in your plan.`
       : `Every hour of the week for r/${name}, from when it is most active. The stronger the blue, the busier; ringed hours are in your plan.`;
     renderHeatmap(host, {
       values: scores,
