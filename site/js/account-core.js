@@ -110,14 +110,14 @@ export function suggest({ subreddits, kinds, blocks, titles, sameDayRepeats, ove
   const strong = enough.filter((s) => s.beat >= 0.6).slice(0, 3);
   const weak = enough.filter((s) => s.beat <= 0.4).sort((a, b) => a.beat - b.beat).slice(0, 3);
   if (strong.length) {
-    out.push({ tone: 'good', text: `Your posts do best in ${strong.map((s) => `r/${s.name} (beating ${pct(s.beat)} of its posts)`).join(', ')}. These are your strongest subreddits; give them your best content and keep posting there regularly.` });
+    out.push({ tone: 'good', text: `Your posts do best in ${strong.map((s) => `r/${s.name} (beating ${pct(s.beat)} of its posts)`).join(', ')}. Give these subreddits your best content and keep posting there regularly.` });
   }
   if (weak.length) {
-    out.push({ tone: 'warn', text: `Your posts usually do worse than most in ${weak.map((s) => `r/${s.name} (${pct(s.beat)})`).join(', ')}. The audience there may want something different; try other content there, or spend those posts on your stronger subreddits.` });
+    out.push({ tone: 'warn', text: `Your posts usually do worse than most in ${weak.map((s) => `r/${s.name} (${pct(s.beat)})`).join(', ')}. The people there may want something different. Try other content there, or put those posts into your stronger subreddits instead.` });
   }
   const removing = subreddits.filter((s) => s.removed >= 2 && s.removed / s.posts >= 0.3);
   if (removing.length) {
-    out.push({ tone: 'warn', text: `${removing.map((s) => `r/${s.name} removed ${s.removed} of your ${s.posts} posts`).join('; ')}. If they were removed by Reddit's filters, ask that subreddit's moderators which filter caught them before posting there again; the subreddit's rules or its filter settings are more likely the cause than your timing.` });
+    out.push({ tone: 'warn', text: `${removing.map((s) => `r/${s.name} removed ${s.removed} of your ${s.posts} posts`).join('; ')}. If Reddit's filters removed them, ask that subreddit's moderators which filter caught them before you post there again. The subreddit's rules or filter settings are a more likely cause than your timing.` });
   }
   const bestOf = (groups, noun) => {
     const g = groups.filter((x) => x.posts >= MIN_POSTS + 2 && x.beat !== null);
@@ -126,10 +126,10 @@ export function suggest({ subreddits, kinds, blocks, titles, sameDayRepeats, ove
     const [best, worst] = [sorted[0], sorted[sorted.length - 1]];
     if (best.beat - worst.beat >= 0.1) out.push({ tone: 'info', text: `${best.label} did better for you than ${worst.label.toLowerCase()}: they beat ${pct(best.beat)} of their subreddits' posts on average, against ${pct(worst.beat)} (${best.posts} and ${worst.posts} posts). ${noun}` });
   };
-  bestOf(kinds, 'It is worth trying more of what works, while keeping in mind that each subreddit has its own taste.');
-  bestOf(blocks, 'With this many posts the difference can be chance; the planner gives each subreddit’s best hours from far more posts.');
-  bestOf(titles, 'Titles are only part of it, but it is an easy thing to try.');
-  if (sameDayRepeats >= 3) out.push({ tone: 'info', text: `You posted more than once on the same day in the same subreddit ${sameDayRepeats} times. Many subreddits allow one post a day, and repeat posts can trip spam filters; check each subreddit's rules.` });
+  bestOf(kinds, 'Try more of what works, but keep in mind that each subreddit has its own taste.');
+  bestOf(blocks, 'With only this many posts, the difference could be chance. The planner works out each subreddit’s best hours from far more posts.');
+  bestOf(titles, 'Titles are only part of it, but they’re an easy thing to try.');
+  if (sameDayRepeats >= 3) out.push({ tone: 'info', text: `You posted more than once on the same day in the same subreddit ${sameDayRepeats} times. Many subreddits allow one post a day, and repeat posts can trip spam filters, so check each subreddit's rules.` });
   if (overview.compared < 10) out.push({ tone: 'info', text: 'There aren’t many posts to compare yet, so treat these numbers as a first look.' });
   return out;
 }

@@ -35,7 +35,7 @@ async function getJSON(url, { signal, retries = 2 } = {}) {
       continue;
     }
     if (!res.ok || (body && body.data === null && body.error)) {
-      const err = new SourceError((body && (body.error || body.message)) || `${new URL(url).host} answered ${res.status}.`);
+      const err = new SourceError((body && (body.error || body.message)) || `${new URL(url).host} replied with an error (${res.status}).`);
       err.status = res.status;
       throw err;
     }
@@ -504,7 +504,7 @@ async function readSubreddit(name, { signal, onProgress }) {
   const end = Date.now();
   const metaBody = await getJSON(`${ARCTIC}/subreddits/search?${new URLSearchParams({ subreddit: name, fields: 'display_name,subscribers,public_description,created_utc' })}`, { signal });
   const meta = (metaBody.data || []).find((d) => d.display_name.toLowerCase() === name.toLowerCase());
-  if (!meta) throw new SourceError(`No subreddit called r/${name} in the archive. Check the spelling.`);
+  if (!meta) throw new SourceError(`The archive has no subreddit called r/${name}. Check the spelling.`);
 
   const sub = meta.display_name;
   const postParams = { subreddit: sub, limit: '100', fields: 'id,created_utc,title,url,link_flair_text,author,over_18,score,num_comments' };
@@ -559,7 +559,7 @@ async function readSubreddit(name, { signal, onProgress }) {
   const covered = (list) => list.reduce((s, [a, b]) => s + (b - a), 0);
   let activity;
   if (sampled) {
-    notes.push(`r/${sub} posts too often to read four weeks in full, so these results come from ${postsRes.intervals.length} short samples taken every two hours across four weeks (${posts.length.toLocaleString()} posts).`);
+    notes.push(`r/${sub} gets too many posts to read four weeks in full, so these results come from ${postsRes.intervals.length} short samples taken every two hours across four weeks (${posts.length.toLocaleString()} posts).`);
     activity = { timestamps: posts.map((p) => p.createdAt), intervals: postsRes.intervals, label: 'posts per hour' };
   } else {
     const commentDays = covered(commentsRes.intervals) / DAY;
@@ -711,7 +711,7 @@ const mastodon = {
     let path;
     if (kind === '@') {
       const acct = await getJSON(`${base}/accounts/lookup?acct=${encodeURIComponent(name)}`, { signal }).catch((e) => {
-        throw new SourceError(e.status === 404 ? `No account ${query}. Use the server the account lives on.` : e.message);
+        throw new SourceError(e.status === 404 ? `Couldn't find the account ${query}. Use the server the account lives on.` : e.message);
       });
       profile = {
         name: acct.display_name || acct.username,
@@ -863,7 +863,7 @@ const lemmy = {
     const [name, instance] = query.split('@');
     const base = `https://${instance}/api/v3`;
     const info = await getJSON(`${base}/community?name=${encodeURIComponent(query)}`, { signal }).catch((e) => {
-      throw new SourceError(e.status === 404 || e.status === 400 ? `No community !${query}.` : e.message);
+      throw new SourceError(e.status === 404 || e.status === 400 ? `Couldn't find the community !${query}.` : e.message);
     });
     const c = info.community_view;
     const posts = [];
@@ -936,14 +936,14 @@ const benchmark = {
       if (e.name === 'AbortError') throw e;
       res = null;
     }
-    if (!res || !res.ok) throw new SourceError('The Bluesky benchmark isn’t available yet. It is rebuilt every hour by the data pipeline; try again later.');
+    if (!res || !res.ok) throw new SourceError('The Bluesky benchmark isn’t available yet. The data pipeline rebuilds it a few times a day, so try again later.');
     const bench = await res.json();
     const li = lang === 'all' ? -1 : bench.langs.indexOf(lang);
     const rows = bench.posts.filter((r) => li === -1 || r[5] === li);
     if (!rows.length) {
       const first = bench.intervals[0]?.[0];
       const ready = first ? ` First results are due around ${new Date(first + bench.settleHours * 3600_000 + 3600_000).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}.` : '';
-      throw new SourceError(`The Bluesky benchmark is still collecting: sampled posts are re-read ${bench.settleHours / 24} days after they go up.${ready}`);
+      throw new SourceError(`The Bluesky benchmark is still collecting posts. Each sampled post is re-read ${bench.settleHours / 24} days after it goes up.${ready}`);
     }
     const act = bench.activity.filter((r) => (li === -1 ? r[1] : r[2 + li]) > 0);
     const days = bench.intervals.length ? (Date.now() - bench.intervals[0][0]) / DAY : 0;
@@ -967,7 +967,7 @@ const benchmark = {
       audience: true,
       notes: [
         `Built from ${sampledHours.toFixed(1)} hours of samples over the last ${Math.round(Math.min(days, bench.windowDays))} days, last updated ${new Date(bench.generatedAt).toLocaleString()}.${days < 14 ? ' The benchmark is still filling in, so hours of the week that haven’t been sampled yet are blank.' : ''}`,
-        'This compares posts from everyone, so it mostly reflects when engaged audiences are online, not what would work for one account. Analyze your own account for that.',
+        'This compares posts from everyone, so it mostly shows when engaged audiences are online, not what would work for one account. To see that, analyze your own account.',
       ],
       method: 'Every hour, Tidewatch listens to the Bluesky firehose (Jetstream) for five minutes, counts every new top-level post for the activity view, and keeps a random sample of 100. Two days later it re-reads those posts through the public Bluesky API to get their settled likes, reposts, replies and quotes. Posts deleted in the meantime drop out.',
       sourceCredit: { label: 'Bluesky Jetstream and AppView', url: 'https://github.com/bluesky-social/jetstream' },
