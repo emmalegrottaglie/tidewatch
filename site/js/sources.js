@@ -13,7 +13,11 @@ async function getJSON(url, { signal, retries = 2 } = {}) {
       res = await fetch(url, { signal, headers: { Accept: 'application/json' } });
     } catch (e) {
       if (e.name === 'AbortError') throw e;
-      if (attempt < retries) { await sleep(800 * (attempt + 1), signal); continue; }
+      // In a browser, the archive's rate-limit answers (HTTP 429) carry no CORS header, so they
+      // arrive as a failed request. Its limit window is about 20 seconds, so wait it out rather
+      // than give up after a second or two: 3, 8 and 20 seconds, plus jitter.
+      const waits = [3000, 8000, 20000];
+      if (attempt < waits.length) { await sleep(waits[attempt] + Math.random() * 1500, signal); continue; }
       throw new SourceError(`Couldn't reach ${new URL(url).host}. Check your connection, or try again in a minute.`);
     }
     if (res.status === 429 && attempt < retries) {
@@ -393,6 +397,33 @@ export function removalOf(category) {
   return null;
 }
 
+/**
+ * Mark posts that were removed before anyone saw them. The archive's `fields` filter can't return
+ * removed_by_category, and full records are about 19 times larger than trimmed ones, so only posts
+ * still at 1 point or less are looked up in full (250 per request): a removed post that scored more
+ * was approved or seen before removal and needs no special treatment. Marked posts get `removed`
+ * and are left out of the performance scores, since their score says nothing about their hour.
+ * Returns false (and marks nothing) when a lookup fails, so no copy shows a partial removal rate.
+ */
+async function markRemovals(posts, { signal, onPage } = {}) {
+  const low = posts.filter((p) => p.metrics.upvotes <= 1 && p.author !== 'AutoModerator');
+  const byId = new Map(low.map((p) => [p.id, p]));
+  const found = new Map();
+  try {
+    for (let i = 0; i < low.length; i += 250) {
+      const ids = low.slice(i, i + 250).map((p) => p.id).join(',');
+      const body = await getJSON(`${ARCTIC}/posts/ids?${new URLSearchParams({ ids })}`, { signal });
+      for (const r of body.data || []) { const who = removalOf(r.removed_by_category); if (who && byId.has(r.id)) found.set(r.id, who); }
+      onPage?.(0);
+    }
+  } catch (e) {
+    if (e.name === 'AbortError') throw e;
+    return false;
+  }
+  for (const [id, who] of found) { const p = byId.get(id); p.removed = who; p.excludeFromPerformance = true; }
+  return true;
+}
+
 async function readSubreddit(name, { signal, onProgress }) {
   const end = Date.now();
   const metaBody = await getJSON(`${ARCTIC}/subreddits/search?${new URLSearchParams({ subreddit: name, fields: 'display_name,subscribers,public_description,created_utc' })}`, { signal });
@@ -400,10 +431,7 @@ async function readSubreddit(name, { signal, onProgress }) {
   if (!meta) throw new SourceError(`No subreddit called r/${name} in the archive. Check the spelling.`);
 
   const sub = meta.display_name;
-  // Posts are read as full records: the archive's `fields` filter can't return removed_by_category,
-  // which says whether Reddit's filters or the moderators removed a post. That makes post pages
-  // about 19 times larger (roughly 2 MB compressed for 1,800 posts); only the fields below are kept.
-  const postParams = { subreddit: sub, limit: '100' };
+  const postParams = { subreddit: sub, limit: '100', fields: 'id,created_utc,title,url,link_flair_text,author,over_18,score,num_comments' };
   const commentParams = { subreddit: sub, limit: 'auto', fields: 'created_utc' };
   // Many short comment lanes spread the reads over the whole window, so every weekday and hour
   // gets sampled several times instead of a few long stretches.
@@ -436,23 +464,20 @@ async function readSubreddit(name, { signal, onProgress }) {
     seen.add(p.id);
     const isSelf = !p.url || /reddit\.com\/r\/[^/]+\/comments\//.test(p.url);
     const host = isSelf ? 'Text post' : hostOf(p.url);
-    const removed = removalOf(p.removed_by_category);
     posts.push({
       id: p.id,
       createdAt: p.created_utc * 1000,
       metrics: { upvotes: Math.max(0, p.score || 0), comments: p.num_comments || 0 },
-      ...(removed ? { removed } : {}),
       title: p.title,
       url: `https://www.reddit.com/r/${sub}/comments/${p.id}/`,
       domain: host === 'i.redd.it' || host === 'v.redd.it' || host === 'reddit.com' ? (host === 'v.redd.it' ? 'Reddit video' : host === 'i.redd.it' ? 'Reddit image' : 'Reddit gallery') : host,
       tags: p.link_flair_text ? [p.link_flair_text] : [],
       author: p.author,
       // Scheduled AutoModerator threads would teach us when the mods post, not when people engage.
-      // A removed post that never got past 1 point was never really seen, so its score says
-      // nothing about its hour; one that scored more was approved or seen before removal.
-      excludeFromPerformance: p.author === 'AutoModerator' || (Boolean(removed) && (p.score || 0) <= 1),
+      excludeFromPerformance: p.author === 'AutoModerator',
     });
   }
+  const removalInfo = await markRemovals(posts, { signal, onPage: tick });
   const notes = [];
   if (postsRes.failedPages) notes.push(`The archive was too busy to answer ${postsRes.failedPages} request${postsRes.failedPages === 1 ? '' : 's'} for posts, so some stretches of time are missing. Reading it again later may fill them in.`);
   const covered = (list) => list.reduce((s, [a, b]) => s + (b - a), 0);
@@ -477,7 +502,7 @@ async function readSubreddit(name, { signal, onProgress }) {
       ],
     },
     posts,
-    removalInfo: true, // posts carry `removed` (older saved copies and snapshots don't)
+    removalInfo, // posts carry `removed` (false when the lookup failed, and in older copies)
     minAgeHours: REDDIT_SETTLED_HOURS,
     activity,
     audience: true,

@@ -160,8 +160,9 @@ function pooledGrid(slots, ranks, { prior, pool }) {
 }
 
 /**
- * How many of the posts read were removed, and by whom (see removalOf in sources.js). Null when
- * the data doesn't record removals (other platforms, and Reddit copies saved before December 2026).
+ * How many of the posts read were removed before anyone saw them, and by whom (removalOf and
+ * markRemovals in sources.js). Null when the data doesn't record removals (other platforms, Reddit
+ * copies saved before December 2026, and reads whose removal lookup failed).
  */
 export function removalStats(data) {
   if (!data?.removalInfo) return null;

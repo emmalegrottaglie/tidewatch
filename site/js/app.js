@@ -549,12 +549,12 @@ function groupTable(title, desc, colName, rows, metricLabel) {
 /** How often posts here were removed, and that never-seen removed posts are left out of the scores. */
 function removalNote({ total, reddit, moderator, redditShare }, name) {
   const pct = (n) => (n / total < 0.01 ? 'under 1%' : `${Math.round((n / total) * 100)}%`);
-  if (!reddit && !moderator) return `None of the ${total.toLocaleString()} posts read from ${name} were removed by Reddit’s filters or its moderators.`;
+  if (!reddit && !moderator) return `None of the ${total.toLocaleString()} posts read from ${name} were removed by Reddit’s filters or its moderators before anyone saw them.`;
   const parts = [];
-  if (reddit) parts.push(`Reddit’s filters removed ${pct(reddit)} of the ${total.toLocaleString()} posts read from ${name}`);
+  if (reddit) parts.push(`Reddit’s filters removed ${pct(reddit)} of the ${total.toLocaleString()} posts read from ${name} before anyone saw them`);
   if (moderator) parts.push(`${reddit ? 'its' : `${name}’s`} moderators removed ${pct(moderator)}`);
   const warning = redditShare >= 0.2 ? ' That is a lot: if your posts there keep disappearing, it is likely the subreddit’s filter settings rather than your timing, and its moderators can tell you which filter caught them.' : '';
-  return `${parts.join(', and ')}. Removed posts that were never seen are left out of the scores.${warning}`;
+  return `${parts.join(', and ')}. Those posts are left out of the scores.${warning}`;
 }
 
 /** Plain-language verdict on whether posts did consistently better at some hours (see scoreSlots). */

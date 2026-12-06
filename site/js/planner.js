@@ -241,7 +241,7 @@ function render() {
     h('div', { class: 'plan-week' }, days),
     h('p', { class: 'planner-hint' }, 'Peak is within 10% of that subreddit’s best hour of the week, Strong within 30%. Check each subreddit’s rules before posting: many allow one post a day, and some need verification first.'),
     h('section', { class: 'panel planner-summary' },
-      h('div', { class: 'panel-head' }, h('h3', {}, 'Best times by subreddit'), h('p', {}, 'The three strongest hours of the week for each subreddit, how sure the pattern is, and how many of the posts read there Reddit’s filters removed. A high share means new posts there often never show up, whatever the time.')),
+      h('div', { class: 'panel-head' }, h('h3', {}, 'Best times by subreddit'), h('p', {}, 'The three strongest hours of the week for each subreddit, how sure the pattern is, and how many of the posts read there Reddit’s filters removed before anyone saw them. A high share means new posts there often never show up, whatever the time.')),
       h('div', { class: 'table-scroll' }, h('table', { class: 'data' },
         h('thead', {}, h('tr', {}, ['Subreddit', 'Best times', 'Members', 'Posts read', 'Removed by Reddit', 'Confidence', ''].map((c, i) => h('th', { scope: 'col', class: i >= 2 && i <= 4 ? 'num' : null }, c)))),
         h('tbody', {}, summaryRows))),

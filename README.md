@@ -57,10 +57,13 @@ the audience is active with how well posts published at each hour did.
 
 1. Posts younger than 24 hours (48 on Reddit) are excluded; they are still collecting interactions.
    So are Reddit posts that Reddit's filters or the moderators removed and that never got past 1
-   point, since nobody saw them. The share of posts Reddit's filters removed is shown in the
-   analysis notes and in the planner's best-times table (`removalStats`). Removal status
-   (`removed_by_category`) only comes with the archive's full post records, so post reads fetch
-   whole records, about 19 times larger than the trimmed fields used before.
+   point, since nobody saw them. The share of posts Reddit's filters removed before anyone saw
+   them is shown in the analysis notes and in the planner's best-times table (`removalStats`).
+   Removal status (`removed_by_category`) only comes with the archive's full post records, which
+   are about 19 times larger than trimmed ones, so only posts still at 1 point or less are looked
+   up in full, 250 per request (`markRemovals`). When the archive's rate limit refuses a request
+   (in a browser this shows up as a failed request), reads wait 3, 8 and then 20 seconds before
+   giving up.
 2. Each post gets its percentile rank among all posts read (the share of posts it beat, ties split),
    which is graded but bounded and indifferent to how skewed the platform's numbers are. In a
    community the rank is then measured against its author's usual rank on their other posts

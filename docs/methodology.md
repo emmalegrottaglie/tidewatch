@@ -65,10 +65,11 @@ first reads a post (usually within a minute), whether Reddit's sitewide filters 
 moderators removed it. A removed post that stayed at 1 point was never seen, so its rank would count
 as a flop at its hour although no one had the chance to vote; a removed post with more points was
 approved or seen before removal and is kept. Removal is common in some creator subreddits: in a read
-of r/transgoonergirls on 6 December 2026, Reddit's filters had removed 448 of 1,854 posts (24%) and
-moderators 103 (6%). Snapshots and reads from before December 2026 do not record removals. The
-archive only returns the removal field with full post records, which makes post reads about 19 times
-larger.
+of r/transgoonergirls on 6 December 2026, Reddit's filters had removed 313 of 1,854 posts (17%)
+before anyone saw them, and moderators 92 (5%); counting removed posts that had scored, Reddit's
+share was 24%. Snapshots and reads from before December 2026 do not record removals. The archive only
+returns the removal field with full post records, about 19 times larger than trimmed ones, so only
+posts still at 1 point or less are looked up in full.
 
 **Time zone.** Every timestamp is placed in an hour of the week in the viewer's chosen IANA time
 zone, so daylight saving is handled by the platform's time-zone database rather than a fixed offset.
