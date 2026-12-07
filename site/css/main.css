@@ -541,3 +541,5 @@ details.table-view[open] > .table-scroll { animation: fade var(--motion-150) var
 .heatmap .cell.planned.now { box-shadow: inset 0 0 0 2px var(--card), inset 0 0 0 4px var(--ink), 0 0 0 2px var(--accent-strong); }
 .planned-key { display: inline-flex; align-items: center; gap: 6px; }
 .planned-key i { width: 18px; height: 12px; border-radius: 2px; background: var(--s3); box-shadow: inset 0 0 0 1px var(--card), inset 0 0 0 3px var(--ink); }
+.now-key { display: inline-flex; align-items: center; gap: 6px; }
+.now-key i { width: 18px; height: 12px; border-radius: 2px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--card), 0 0 0 2px var(--accent-strong); }

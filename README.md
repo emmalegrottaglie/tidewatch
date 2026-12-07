@@ -208,8 +208,13 @@ Copy `./data/public` to `site/data` to see the results in a local server.
 
 The [Planner](site/planner.html) takes up to 25 subreddits and reads each one (snapshots and
 browser copies all at once, the archive one subreddit at a time). It then lays out a week of posts:
-each subreddit gets up to the chosen number of posts a week at its strongest hours, at most one a
-day, and no two subreddits share an hour. Every post links to Reddit's submit page and the
+each subreddit gets up to the chosen number of posts a week at its strongest hours, at least 24
+hours apart (so 11 pm and midnight count as the same day), and no two subreddits share an hour.
+Each subreddit's #1 hour is always kept when no other subreddit holds it. The other slots are valued
+by each subreddit's score relative to its own best hour, and the plan aims for the highest total: a greedy start, then passes that re-pick each subreddit's whole set given the hours
+the others hold, and that give an hour to another subreddit when it gains more than the holder loses
+by moving (`buildSchedule` in [`site/js/planner-core.js`](site/js/planner-core.js)). The heatmap
+says why any of a subreddit's top three hours isn't in the plan. Every post links to Reddit's submit page and the
 subreddit's rules. The plan downloads as a spreadsheet (CSV) or as weekly calendar reminders
 (`.ics` in the chosen time zone), and the page link rebuilds it.
 
