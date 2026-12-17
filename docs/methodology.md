@@ -2,7 +2,12 @@
 
 *Methodology paper, 30 November 2026. Numbered citations refer to the reference list at the end. The
 longer source review, with pinpoint locations and the sources that could not be verified, is in
-[`research/posting-time-sources.md`](research/posting-time-sources.md).*
+[`research/posting-time-sources.md`](research/posting-time-sources.md). Later research notes
+(compiled 17 December 2026) add the 2026 timing studies in
+[`research/reddit-posting-times.md`](research/reddit-posting-times.md) and a safety-first review for
+trans sex worker communities in
+[`research/trans-sex-worker-online-strategies.md`](research/trans-sex-worker-online-strategies.md);
+[`research/README.md`](research/README.md) indexes them.*
 
 ## Abstract
 
@@ -14,12 +19,15 @@ make up to two thirds of the posts and each tends to post at the same time every
 per-hour averages showed strong, consistent "best hours" that were really those regulars' habits.
 Performance only influences the recommendation as far as a split-half reliability check clears a
 permutation-based noise bar for that subreddit; in most creator subreddits it does not, and the
-recommendation follows when the audience is most active. A time-based holdout test on 13 trans
-creator subreddits shows that posts published in the recommended hours beat their own poster's usual
-result 52.8% of the time, against 49.2% for random hours, consistently across subreddits. Counting
-where top posts were created, the approach other tools describe, did slightly worse than random for
-the same poster. The edge from timing is modest, and the hour of day matters far more than the day of
-the week.
+recommendation follows when the audience is most active. A time-based holdout test first run on 13
+trans creator subreddits in November 2026 found that posts in the recommended hours beat their own
+poster's usual result 52.8% of the time, against 49.2% for random hours. Re-run in December 2026 on
+38 creator subreddits, no method of picking hours, Tidewatch's included, gave the same poster an edge
+that could be told apart from chance (50.1% against 49.5%). The recommended hours are therefore best
+described as when the community is most active: a sensible default, not a demonstrated gain. Counting
+where top posts were created, the approach other tools describe, did no better. Timing's effect for
+an individual creator is too small to measure with the data available, and the hour of day matters
+far more than the day of the week.
 
 ## 1. The question
 
@@ -206,9 +214,12 @@ activity across Reddit as a whole [4, 5], while a study of personalized posting 
 and Facebook found that schedules built from when a user's audience is active, weighted for competing
 posts, gave reaction gains of up to 17% on Facebook and 4% on Twitter over global baselines [13].
 
-In the creator subreddits studied, the within-poster backtest (section 4) favours the audience.
-Hours with the most comment activity were the hours where the same people did better than usual, by
-a small but consistent margin. Two alternatives tried in development did not help: hours with the
+In the first within-poster backtest (November 2026, 13 creator subreddits), the hours with the most
+comment activity were the hours where the same people did better than usual, by a small margin. With
+December data from 38 creator subreddits that margin was no longer distinguishable from chance
+(section 4.2); audience activity remains the default because it is the only signal available and it
+says where the most potential readers are, not because it was shown to help. Alternatives tried in
+development did not help either: hours with the
 fewest competing posts did worse than random for the same poster, and comments per competing post
 (attention per new post) did no better than random. So for these communities the honest best time is
 when the most people are online, and that is what the score recommends whenever no hour-specific
@@ -270,9 +281,31 @@ restricts it to a list of subreddits:
 node scripts/backtest-best-times.mjs site/data/reddit --metric upvotes --top 18
 ```
 
-### 4.2 Results (November 2026 snapshots, upvotes)
+### 4.2 Results
 
-**13 trans creator subreddits, 39 splits.** Same poster: random hours 0.501 (noise 0.005). Beat own
+**December 2026 snapshots, 38 trans creator subreddits, 113 splits, upvotes.** Same poster: random
+hours 0.501 (noise 0.003). Beat own usual: random hours 49.5% (noise 0.9 points).
+
+| Method | Same poster | t vs random | Beat own usual | t vs random | Any post |
+| --- | --- | --- | --- | --- | --- |
+| **Tidewatch best-time score** | **0.500** | −0.09 | **50.1%** | 0.55 | 0.521 |
+| Audience activity only | 0.500 | −0.03 | 50.1% | 0.53 | 0.521 |
+| How posts did, against each poster's usual | 0.504 | 1.08 | 51.0% | 1.65 | 0.524 |
+| How posts did, plain ranks | 0.502 | 0.66 | 51.5% | 2.16 | 0.547 |
+| Where top 10% of posts were created | 0.503 | 0.99 | 51.3% | 1.79 | 0.532 |
+
+No method reaches a t statistic of about 2 on the same-poster measure (with 38 subreddits, about 2.0
+is needed for two-sided 5%). Scoring by comments gave 0.504 against 0.501 for the best-time score
+(t 0.84). On the 13 subreddits of the November run, December data gave 0.508 against 0.501 (t 1.32)
+and 53.1% against 49.8% beating their usual (t 1.96). Across all 66 snapshots, creator and general,
+the best-time score reached 0.503 against 0.500 (t 0.34). Development tests on the same December
+data (audience an hour ahead, 3-hour smoothing, best 3-hour windows, a within-poster hour-of-day
+pattern pooled across the other creator subreddits, and a top-10%-share score) also stayed within
+noise for the same poster. On the KissMyPost-style outcome (share of test posts that reached the
+test period's top 10%), the best-time hours had 11.7% against 10.1% for random hours (t 2.28), but
+that outcome is not adjusted for who posts when.
+
+**November 2026 snapshots (first run), 13 trans creator subreddits, 39 splits.** Same poster: random hours 0.501 (noise 0.005). Beat own
 usual: random hours 49.2% (noise 1.7 points).
 
 | Method | Same poster | t vs random | Beat own usual | t vs random | Any post |
@@ -296,14 +329,19 @@ results cannot be told apart from chance.
 
 ### 4.3 Interpretation
 
+- **With more data, the same-poster edge disappeared.** The November result (13 subreddits) did not
+  replicate on December data with 38 subreddits. The honest reading is that timing's effect for an
+  individual creator in these communities is too small to detect with about two months of posts per
+  subreddit, not that the earlier hours were wrong.
+
 - **Plain ranks overstated the effect of timing.** On plain ranks every method looked comfortably
   better than random (0.528 to 0.567 in creator subreddits), but much of that was the same regulars
   posting at the same hours in training and test. Measured for the same poster, the edge is far
   smaller.
-- **Posting when the most people are online gives a modest, real edge.** In creator subreddits, posts
-  in the recommended hours beat their poster's usual result 52.8% of the time against 49.2% at random
-  hours, consistently across subreddits. This is in line with the literature: content features
-  predict popularity better than timing [8], and some communities show no hour effect at all [6].
+- **Posting when the most people are online is a default, not a demonstrated edge.** The November
+  run suggested a small edge (52.8% against 49.2%); December's larger sample did not confirm it. This
+  is in line with the literature: content features predict popularity better than timing [8], and
+  some communities show no hour effect at all [6].
 - **Copying the regulars' hours does not help.** The hours where top posts were created are mostly
   when popular regulars post, and their success does not carry over to someone else posting then.
 - **Days matter little.** The day picks of both Tidewatch and other tools move from week to week
@@ -316,7 +354,7 @@ and engaged but do not say how cells are computed [16]. Reddit Timer describes "
 posts from a subreddit" and placing them in a weekday-by-hour heatmap by creation time [17]. Counting
 where top posts were created mixes success with posting volume and with who posts when; the "where
 top 10% of posts were created" variant above is the closest equivalent, and in creator subreddits it
-did slightly worse than random hours for the same poster.
+did no better than random hours for the same poster.
 
 On r/transbbws, r/ThiccTransWomen, r/GoneWildTrans and r/VenusTrans, the earlier plain-rank version
 of Tidewatch and Postpone agreed on the band of hours and differed mainly on the day. On
@@ -329,8 +367,8 @@ usual. Both sets of hours mostly reflected when popular regulars post.
 ## 6. Limitations
 
 - **Observational data.** Hours look good partly because good posters choose them.
-- **Small evaluation sample.** With 13 creator subreddits, same-poster differences under about 0.01
-  cannot be resolved.
+- **Small evaluation sample.** With 38 creator subreddits and about two months of posts each,
+  same-poster differences under about 0.006 cannot be resolved.
 - **Score timing.** Scores are the archive's second reading at about 36 hours; posts that keep rising
   later are undercounted, and removed posts may be missing.
 - **Ranking may have changed.** The hot formula in section 1 is from Reddit's open-source code, which
@@ -348,7 +386,10 @@ usual. Both sets of hours mostly reflected when popular regulars post.
 - **Fixed settings.** The pooling strength (3.2) and the three day splits (3.3) are fixed rather than
   estimated or resampled many times.
 - **No community-specific literature.** No published study of posting time in NSFW or very small
-  communities was found; the backtest is the only evidence for them.
+  communities was found; the 2026 vendor studies reviewed in
+  [`research/reddit-posting-times.md`](research/reddit-posting-times.md) also exclude NSFW posts
+  and cover only large, general or technical subreddits. The backtest is the only evidence for
+  these communities.
 - **Seasons.** Time-of-day effects can shift with seasons and daylight saving changes in the
   audience's country.
 
@@ -402,6 +443,11 @@ are recorded here so that the earlier published figures can be read correctly.
    subreddit's confidence depend on who is looking). Each post was included in its own author's
    average; it is now left out. The backtest's headline figures did not change (52.8% against 49.2%),
    and shrink strengths from 0.5 to 8 performed alike.
+5. **More subreddits, newer data.** In December 2026 the backtest was re-run on 38 creator
+   subreddits, after 25 were added to the daily snapshots. The November same-poster edge did not
+   hold up (50.1% against 49.5%, section 4.2), so the published claim was withdrawn, and the
+   recommendations are now described as the hours when the community is most active rather than a
+   proven gain.
 
 ## References
 

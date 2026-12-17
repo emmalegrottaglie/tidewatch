@@ -2,6 +2,13 @@
 
 Source review for the Tidewatch methodology paper. Compiled 30 November 2026.
 
+**Later research notes (17 December 2026):** [`reddit-posting-times.md`](reddit-posting-times.md)
+adds two 2026 vendor studies (KissMyPost; Syften) and their implications;
+[`trans-sex-worker-online-strategies.md`](trans-sex-worker-online-strategies.md) covers
+moderation, privacy and safety evidence for trans sex worker communities;
+[`README.md`](README.md) indexes the research folder. The gap below on NSFW and very small
+communities stands.
+
 ## How this file was made
 
 Every source listed in sections A to C was opened and read for this review (the URL given is the copy that was read). Where only a search-engine summary or a secondary write-up could be reached, the source is listed in section D instead and is not used as evidence.
