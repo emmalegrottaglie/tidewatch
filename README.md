@@ -213,10 +213,24 @@ hours apart (so 11 pm and midnight count as the same day), and no two subreddits
 Each subreddit's #1 hour is always kept when no other subreddit holds it. The other slots are valued
 by each subreddit's score relative to its own best hour, and the plan aims for the highest total: a greedy start, then passes that re-pick each subreddit's whole set given the hours
 the others hold, and that give an hour to another subreddit when it gains more than the holder loses
-by moving (`buildSchedule` in [`site/js/planner-core.js`](site/js/planner-core.js)). The heatmap
-says why any of a subreddit's top three hours isn't in the plan. Every post links to Reddit's submit page and the
-subreddit's rules. The plan downloads as a spreadsheet (CSV) or as weekly calendar reminders
-(`.ics` in the chosen time zone), and the page link rebuilds it.
+by moving (`buildSchedule` in [`site/js/planner-core.js`](site/js/planner-core.js)).
+
+Each planned hour is then shown as a 3-hour window: the strongest three hours that hold it
+(`withWindows`). The post's time is the window's start, and its strength (Peak, Strong or Good) is
+that of the window's best hour. The week is laid out like a printed zine: one strip per day prints
+every window in its ink (pink Peak, blue Strong, dotted Good), overlapping windows print over each
+other, and each day says where its windows overlap. Every post links to Reddit's submit page, and its
+Change button opens a dialog with the subreddit's rules and two ways to edit the plan: move the post
+to another of its subreddit's strong windows (best open times first, then times within a day of
+another post there, with a warning), or swap it with another subreddit's post (best for both
+first). Warnings never block a change. Moving a post onto a window another post starts in swaps the
+two. Edits are kept only in the page link (`edits=name.from.to`), so a copied link, a reload or a
+bookmark keeps them, and "Reset to suggested plan" undoes them; changing the subreddits or options
+builds a fresh plan without them. The heatmap rings the planned windows, marks the start of each
+subreddit's three strongest windows #1 to #3, and says why any of them isn't in the plan. The plan,
+with any edits, downloads as a spreadsheet (CSV, with each post's window and whether it was edited)
+or as weekly calendar reminders (`.ics` in the chosen time zone, one event per window, reminding at
+its start).
 
 Below the plan, a weekly heatmap shows each subreddit's best-time score with its top three hours
 and the planned hours ringed. Under the heatmap, a best-times table gives each subreddit's top

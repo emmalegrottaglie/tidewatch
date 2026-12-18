@@ -101,3 +101,106 @@ test('calendar has one weekly event per post in the chosen zone', () => {
   assert.match(ics, /DTSTART;TZID=Europe\/Madrid:\d{8}T\d{6}/);
   assert.match(ics, /RRULE:FREQ=WEEKLY/);
 });
+
+/* ---------- windows and hand edits ---------- */
+import { windowStart, windowStrength, topWindows, withWindows, applyEdits, editsOf, encodeEdits, decodeEdits, moveOptions, swapOptions, movePost, dayOverlap } from '../site/js/planner-core.js';
+
+test('a window starts where the 3 hours around the planned hour score highest', () => {
+  const a = flat(0);
+  a[1 * 24 + 20] = 100; a[1 * 24 + 21] = 80; a[1 * 24 + 22] = 70; a[1 * 24 + 19] = 10;
+  assert.equal(windowStart(a, 1 * 24 + 21), 1 * 24 + 20);
+  assert.equal(windowStrength(a, 1 * 24 + 20), 'Peak');
+  assert.deepEqual(topWindows(a, 1), [1 * 24 + 20]);
+});
+
+test('top windows never share an hour', () => {
+  const a = flat(10);
+  for (let k = 0; k < 6; k++) a[2 * 24 + 18 + k] = 90;
+  const wins = topWindows(a, 3);
+  const hours = wins.flatMap((w) => [w, w + 1, w + 2]);
+  assert.equal(new Set(hours).size, hours.length);
+});
+
+const twoSubs = () => {
+  const a = flat(10), b = flat(10);
+  a[1 * 24 + 20] = 100; a[3 * 24 + 20] = 90; a[5 * 24 + 12] = 80;
+  b[2 * 24 + 18] = 100; b[4 * 24 + 18] = 95;
+  const scores = new Map([['a', a], ['b', b]]);
+  const plan = withWindows(buildSchedule([{ name: 'a', scores: a }, { name: 'b', scores: b }], { perWeek: 2 }), scores);
+  return { scores, plan };
+};
+
+test('moving a post marks it edited, and the edits rebuild the same plan', () => {
+  const { scores, plan } = twoSubs();
+  const post = plan.find((e) => e.name === 'a');
+  const moved = movePost(plan, post, 5 * 24 + 11, scores);
+  const edits = editsOf(moved);
+  assert.equal(edits.length, 1);
+  assert.ok(moved.find((e) => e.edited && e.win === 5 * 24 + 11));
+  const rebuilt = applyEdits(plan, decodeEdits(encodeEdits(edits)), scores);
+  assert.equal(rebuilt.dropped, 0);
+  assert.deepEqual(rebuilt.plan.map((e) => [e.name, e.win]), moved.map((e) => [e.name, e.win]));
+});
+
+test('edits that no longer match the plan are dropped and counted', () => {
+  const { scores, plan } = twoSubs();
+  const { dropped } = applyEdits(plan, [{ name: 'a', from: 7, to: 30 }, { name: 'zz', from: 1, to: 2 }], scores);
+  assert.equal(dropped, 2);
+});
+
+test('decodeEdits reads names with underscores and ignores junk', () => {
+  assert.deepEqual(decodeEdits('trans_bbws.43.67_ab.1.2_bad.999.1'), [{ name: 'trans_bbws', from: 43, to: 67 }, { name: 'ab', from: 1, to: 2 }]);
+});
+
+test('moving onto another post swaps the two', () => {
+  const { scores, plan } = twoSubs();
+  const [p, q] = [plan.find((e) => e.name === 'a'), plan.find((e) => e.name === 'b')];
+  const moved = movePost(plan, p, q.win, scores);
+  assert.equal(moved.find((e) => e.name === 'b' && e.planned === q.planned).win, p.win);
+});
+
+test('move options put Peak before Strong before Good, and warn within a day of another post', () => {
+  const { scores, plan } = twoSubs();
+  const post = plan.find((e) => e.name === 'a');
+  const { clean, warned } = moveOptions(plan, post, scores.get('a'), { look: 20, limit: 20 });
+  const rank = { Peak: 0, Strong: 1, Good: 2 };
+  for (let i = 1; i < clean.length; i++) assert.ok(rank[clean[i - 1].strength] <= rank[clean[i].strength]);
+  for (const o of warned) assert.ok((o.near && o.near.name === 'a') || (o.takenNear && o.takenNear.name === o.taken.name));
+  for (const o of clean) { assert.equal(o.near, null); assert.equal(o.takenNear, null); }
+});
+
+test('swap options leave out the same subreddit and rank warned swaps last', () => {
+  const { scores, plan } = twoSubs();
+  const post = plan.find((e) => e.name === 'a');
+  const swaps = swapOptions(plan, post, scores);
+  assert.ok(swaps.length > 0);
+  assert.ok(swaps.every((s) => s.other.name !== 'a'));
+  for (let i = 1; i < swaps.length; i++) assert.ok(swaps[i - 1].warn <= swaps[i].warn);
+});
+
+test('overlapping windows on a day are counted with their span', () => {
+  assert.deepEqual(dayOverlap([{ hour: 19 }, { hour: 20 }, { hour: 9 }]), { count: 2, from: 20, to: 22 });
+  assert.equal(dayOverlap([{ hour: 9 }, { hour: 12 }]), null);
+});
+
+test('spreadsheet lists the window and whether a post was edited', () => {
+  const { scores, plan } = twoSubs();
+  const moved = movePost(plan, plan[0], 6 * 24 + 9, scores);
+  const csv = scheduleToCSV(moved, { timeZone: 'UTC', hourText: (h) => `${h}:00` });
+  assert.match(csv, /Window/);
+  assert.match(csv, /9:00 to 12:00/);
+  assert.match(csv, /,Yes,/);
+});
+
+test('moving onto a post that would land near its own subreddit is warned', () => {
+  const a = flat(10), b = flat(10);
+  a[1 * 24 + 20] = 100; a[2 * 24 + 20] = 95;
+  b[2 * 24 + 20] = 100; b[1 * 24 + 8] = 90;
+  const scores = new Map([['a', a], ['b', b]]);
+  const plan = withWindows(buildSchedule([{ name: 'a', scores: a }, { name: 'b', scores: b }], { perWeek: 2 }), scores);
+  const post = plan.find((e) => e.name === 'a' && e.day === 1);
+  const { clean, warned } = moveOptions(plan, post, a, { look: 30, limit: 30 });
+  const onB = [...clean, ...warned].filter((o) => o.taken?.name === 'b');
+  for (const o of onB) if (o.takenNear) assert.ok(warned.includes(o));
+  assert.ok(clean.every((o) => !o.takenNear));
+});
