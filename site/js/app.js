@@ -248,6 +248,8 @@ function render({ animate = false } = {}) {
   // Post performance only gets a say in the explanation when it carries real weight in the score.
   const perfCounts = Boolean(r.best?.performance && (!r.best.audience || r.best.weight >= 0.15));
   const name = data.profile.name;
+  // Headings print in capitals; the community or account name keeps the case it is written in.
+  const named = () => h('span', { class: 'as-written' }, name);
   const activityLabel = r.activity?.label || 'posts per hour';
 
   const out = $('results');
@@ -363,7 +365,7 @@ function render({ animate = false } = {}) {
     heatDesc = `How many ${activityLabel.replace(' per hour', '')} appear in each hour of the week. Stronger blue is busier.`;
   }
   const fmtCell = (v) => (bestMode ? String(Math.round(v)) : perf ? fmtPct(v) : fmtNum(v));
-  const heatPanel = panel(`Best times to post on ${name}`, heatDesc, heatHost,
+  const heatPanel = panel([`Best times to post on `, named()], heatDesc, heatHost,
     [perf ? divergingLegend() : bestMode ? legend('Weaker', 'Best') : legend(), modeSwitch, h('span', {}, `Time zone: ${state.timeZone}, now ${DAYS[now.day].slice(0, 3)} ${hourText(now.hour)}`)]);
   heatPanel.querySelector('.panel-head').append(tableView('Weekly grid', ['Day', ...Array.from({ length: 24 }, (_, i) => hourText(i))],
     DAYS.map((d, di) => [d, ...Array.from({ length: 24 }, (_, hr) => { const v = values[di * 24 + hr]; return v === null ? '—' : fmtCell(v); })])));
@@ -406,13 +408,13 @@ function render({ animate = false } = {}) {
   const dayHost = h('div', { class: 'chart' });
   const bestHour = argmax(hourVals);
   const bestDay = argmax(dayVals);
-  const hourPanel = panel(`Best hour to post on ${name}`,
+  const hourPanel = panel([`Best hour to post on `, named()],
     bestMode ? 'Average best-time score for each hour of the day, all days together.' : perf ? `How posts ranked on ${metricNoun} by the hour they went up (50% is typical).` : `${capitalize(activityLabel)} by hour of day, all days together.`,
     hourHost,
     bestHour >= 0 ? h('span', {}, `Peak: ${hourText(bestHour)}, ${fmtVal(hourVals[bestHour])}`) : null);
   hourPanel.querySelector('.panel-head').append(tableView('By hour', ['Hour', valueName, perf ? 'Posts' : null].filter(Boolean),
     hourVals.map((v, i) => [hourRange(i), v === null ? '—' : fmtVal(v), perf ? String(r.byHour.counts[i]) : null].filter((x) => x !== null))));
-  const dayPanel = panel(`Best day to post on ${name}`,
+  const dayPanel = panel([`Best day to post on `, named()],
     bestMode ? 'Average best-time score for each day of the week.' : perf ? `How posts ranked on ${metricNoun} by the day they went up (50% is typical).` : `${capitalize(activityLabel)} by day of week.`,
     dayHost,
     bestDay >= 0 ? h('span', {}, `Best day: ${DAYS[bestDay]}, ${fmtVal(dayVals[bestDay])}`) : null);
@@ -449,14 +451,14 @@ function render({ animate = false } = {}) {
     h('div', {}, h('div', { class: 'when' }, DAYS[s.day]), h('div', { class: 'sub' }, hourRange(s.hour))),
     h('span', { class: 'score' }, scoreText(s.score)))));
   out.append(h('div', { class: 'grid-2' },
-    panel(`Best time to post on ${name} each day`, r.basis === 'best' ? 'The strongest hour on each day, by best-time score (100 is the best hour of the week).' : 'The strongest hour on each day of the week.', perDayList),
-    panel(`Top 5 times to post on ${name}`, r.basis === 'best' ? 'The five best hours of the week, by best-time score.' : 'The five best hours of the week, ranked.', topList)));
+    panel([`Best time to post on `, named(), ` each day`], r.basis === 'best' ? 'The strongest hour on each day, by best-time score (100 is the best hour of the week).' : 'The strongest hour on each day of the week.', perDayList),
+    panel([`Top 5 times to post on `, named()], r.basis === 'best' ? 'The five best hours of the week, by best-time score.' : 'The five best hours of the week, ranked.', topList)));
 
   /* sites + tags */
   const tagNoun = source.tagNoun || (data.posts.some((p) => p.tags?.length && !String(p.tags[0]).startsWith('#')) ? 'flair' : 'hashtags');
   const groupPanels = [];
-  if (r.sites.length) groupPanels.push(groupTable(`Most shared sites on ${name}`, `Where posts link to, by share of posts and average ${metricLabel.toLowerCase()}.`, 'Site', r.sites, metricLabel));
-  if (r.tags.length) groupPanels.push(groupTable(`Most popular ${tagNoun} on ${name}`, `The ${tagNoun} posts use most, by share of posts and average ${metricLabel.toLowerCase()}.`, capitalize(tagNoun.replace(/s$/, '')), r.tags, metricLabel));
+  if (r.sites.length) groupPanels.push(groupTable([`Most shared sites on `, named()], `Where posts link to, by share of posts and average ${metricLabel.toLowerCase()}.`, 'Site', r.sites, metricLabel));
+  if (r.tags.length) groupPanels.push(groupTable([`Most popular ${tagNoun} on `, named()], `The ${tagNoun} posts use most, by share of posts and average ${metricLabel.toLowerCase()}.`, capitalize(tagNoun.replace(/s$/, '')), r.tags, metricLabel));
   if (groupPanels.length) out.append(h('div', { class: 'grid-2' }, groupPanels.map((g) => g.panel)));
   for (const g of groupPanels) g.drawChart();
 
@@ -473,14 +475,14 @@ function render({ animate = false } = {}) {
     };
     for (const n of phraseSizes) seg.append(h('button', { type: 'button', 'data-n': n, onclick: () => { size = n; draw(); } }, n === 1 ? 'Words' : `${n}-word`));
     draw();
-    const p = panel(`Popular words and phrases on ${name}`, 'What posts talk about, counted once per post.', phraseHost);
+    const p = panel([`Popular words and phrases on `, named()], 'What posts talk about, counted once per post.', phraseHost);
     p.querySelector('.panel-head').append(seg);
     lower.push(p);
   }
   // Benchmark posts are anonymous samples with no link or text, so they get no list.
   const linkedTop = r.topPosts.filter((p) => p.url);
   if (linkedTop.length) {
-    lower.push(panel(`Top posts on ${name}`, `Highest ${metricLabel.toLowerCase()} among the posts scored.`,
+    lower.push(panel([`Top posts on `, named()], `Highest ${metricLabel.toLowerCase()} among the posts scored.`,
       h('ol', { class: 'posts' }, linkedTop.map((p) => h('li', {},
         h('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer' }, (p.title || p.text || '(no text)').slice(0, 160)),
         h('span', { class: 'meta' }, `${new Date(p.createdAt).toLocaleString(undefined, { timeZone: state.timeZone, weekday: 'short', month: 'short', day: 'numeric', year: new Date(p.createdAt).getFullYear() === new Date().getFullYear() ? undefined : 'numeric', hour: 'numeric', minute: '2-digit' })}${p.domain ? `, ${p.domain}` : ''}`),
