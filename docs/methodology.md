@@ -228,8 +228,10 @@ performance pattern clears the noise bar.
 ### 3.5 Planning a week
 
 The planner values each slot by the subreddit's score relative to its own best hour, with a bonus on
-each subreddit's #1 hour large enough that the plan always keeps it when it is free, and looks for the
-plan with the highest total value under two constraints: posts in one subreddit at least 24 hours
+each subreddit's #1 hour large enough that the plan always keeps it when it is free, and a bonus by
+strength (Peak above Strong above Good) large enough that the plan never gives up a Peak post for any
+number of better-scoring Strong ones. It looks for the plan with the highest total value under two
+constraints: posts in one subreddit at least 24 hours
 apart (most subreddits limit posting to once a day, and counting hours rather than calendar days
 keeps 11 pm and midnight from counting as different days) and no two subreddits in the same hour. It
 starts from a greedy assignment and then repeats three improvements until none applies: re-picking a
@@ -237,7 +239,11 @@ subreddit's whole set given the hours the others hold (an exact search over its 
 moving a post to a better free hour, and handing an hour to another subreddit when it gains more than
 the holder loses by moving to its next best hour. On the ten creator subreddits in December 2026,
 the previous best-first assignment placed 9 pairs of posts in the same subreddit less than 24 hours
-apart at three posts a week; the new one places none.
+apart at three posts a week; the new one places none. The strength bonus was added in December 2026
+at a user's request. Before it, two Strong hours could push out one Peak hour when their scores added
+up to more. Across 200 random sets of nine saved subreddits at five posts a week, it changed 140
+plans, adding 138 Peak posts and removing 109 Strong and 29 Good ones, for about 11 points of
+relative score per plan.
 
 The page then shows each planned hour as a 3-hour window, the strongest three consecutive hours that
 hold it, because a single hour overstates how precise the estimate is. The window's start is the

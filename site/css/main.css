@@ -559,6 +559,13 @@ details.table-view[open] > .table-scroll { animation: fade var(--motion-150) var
 .z-rows { list-style: none; margin: 6px 0 0; padding: 0; }
 .z-row { display: grid; grid-template-columns: 86px minmax(0, 1fr) auto; column-gap: 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--z-rule); }
 .z-row:first-child { border-top: 0; }
+/* The next post gets a flag-pink highlighter swipe, as if marked by hand on the printed sheet. The
+   swipe prints dark ink on pink in both themes, so the row resets its own ink and paper colours, and
+   its rules are hidden so the swipe reads as one mark. */
+.z-row.next { position: relative; isolation: isolate; border-top-color: transparent; --ink: #1e283f; --ink-2: #333b52; --paper: #fbf6ee; --z-rule: rgb(30 40 63 / 0.35); color: var(--ink); }
+.z-row.next + .z-row { border-top-color: transparent; }
+.z-row.next::before { content: ""; position: absolute; z-index: -1; inset: 3px -10px 2px -8px; background: var(--flag-pink); border-radius: 4px 16px 6px 12px / 12px 5px 14px 4px; transform: rotate(-0.5deg); }
+.z-row.next .z-str.ink-peak { box-shadow: inset 0 0 0 2px var(--ink); }
 .z-t { display: flex; flex-direction: column; align-self: start; white-space: nowrap; }
 .z-t b { font: 800 1.95rem/0.95 var(--font-display); }
 .z-t span { font-size: 0.78rem; color: var(--ink-2); margin-top: 3px; }
@@ -616,6 +623,7 @@ details.table-view[open] > .table-scroll { animation: fade var(--motion-150) var
 @media (forced-colors: active) {
   .z-str, .z-next, .z-today, .z-bed i, .z-key dt { border: 1px solid CanvasText; }
   .z-title .plate-pink { display: none; }
+  .z-row.next::before { border: 3px solid CanvasText; }
 }
 @media (max-width: 1100px) { .z-title { font-size: 9rem; } }
 @media (max-width: 900px) {

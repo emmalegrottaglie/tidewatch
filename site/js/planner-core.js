@@ -28,8 +28,9 @@ const gap = (a, b) => { const d = Math.abs(a - b) % 168; return Math.min(d, 168 
  * usual "one post a day" rule, counted in hours so 11 pm and midnight don't count as different
  * days), and no two subreddits share an hour. A slot's value is its score relative to that
  * subreddit's own best hour (0 to 100), so busy and quiet subreddits compete fairly, plus a large
- * bonus on each subreddit's #1 hour so it is always kept when free. The plan aims for the highest
- * total value:
+ * bonus on each subreddit's #1 hour so it is always kept when free, and bonuses that put Peak
+ * hours ahead of Strong ones and Strong ahead of Good whatever their scores. The plan aims for the
+ * highest total value:
  *
  * 1. Greedy start: slots are handed out best first across all subreddits.
  * 2. Improvement passes, repeated until nothing improves: re-pick each subreddit's whole set given
@@ -52,10 +53,18 @@ export function buildSchedule(subs, { perWeek = 3, minGapHours = 24 } = {}) {
   if (!groups.length) return [];
   const k = Math.max(1, Math.min(perWeek, Math.floor(168 / minGapHours)));
   const owner = new Map(); // slot -> group index
-  // A slot's value: its relative score, plus a bonus on the subreddit's own #1 hour so the plan
-  // always keeps that hour when it is free (larger than anything the other slots can add up to).
-  const TOP_BONUS = 1000, PER_POST = 10_000;
-  const value = (g, slot) => g.rel[slot] + (slot === g.top ? TOP_BONUS : 0);
+  // A slot's value, in strict order of priority (each bonus outweighs everything below it):
+  // 1. more posts (PER_POST, added in bestSet and total);
+  // 2. the subreddit's own #1 hour, so the plan always keeps it when it is free (TOP_BONUS);
+  // 3. Peak hours before Strong ones and Strong before Good (TIER): a plan never gives up a Peak
+  //    post for any number of better-scoring Strong ones, and so on down;
+  // 4. the relative score itself (0 to 100).
+  // A subreddit has at most 7 posts, so the scores of a set add up to under 1,000 (below one
+  // Strong bonus), seven Strong bonuses stay under one Peak bonus, seven Peak bonuses stay under the
+  // #1 bonus, and the per-post value sits above all of it.
+  const TIER = { Peak: 8_000, Strong: 1_000, Good: 0 };
+  const TOP_BONUS = 100_000, PER_POST = 10_000_000;
+  const value = (g, slot) => g.rel[slot] + TIER[strengthOf(g.rel[slot])] + (slot === g.top ? TOP_BONUS : 0);
   const fits = (g, slot, ignore = null) => g.rel[slot] !== null && g.slots.every((t) => t === ignore || gap(t, slot) >= minGapHours);
   const place = (gi, slot) => { groups[gi].slots.push(slot); owner.set(slot, gi); };
   const remove = (gi, slot) => { const g = groups[gi]; g.slots.splice(g.slots.indexOf(slot), 1); owner.delete(slot); };

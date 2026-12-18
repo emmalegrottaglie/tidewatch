@@ -46,12 +46,17 @@ test('when two subreddits want the same hour, the one with a good second choice 
 });
 
 test("each subreddit keeps its #1 hour, and the rest of its set is chosen as a whole", () => {
-  // The #1 hour (Mon 12:00) is always kept. After it, greedy would take the 90 at Wed 12:00, which
-  // blocks both 85s; the best set is #1 plus the two 85s.
+  // The #1 hour (Mon 12:00) is always kept. The Peak 90 at Wed 12:00 blocks both Strong 85s, and
+  // Peak hours come before Strong ones whatever the scores add up to, so the set is #1, the 90 and
+  // the best hour left (the 5 on Sat 12:00).
   const a = flat(0);
   a[1 * 24 + 12] = 100; a[3 * 24 + 12] = 90; a[3 * 24 + 0] = 85; a[4 * 24 + 0] = 85; a[6 * 24 + 12] = 5;
   const plan = buildSchedule([{ name: 'a', scores: a }], { perWeek: 3 });
-  assert.deepEqual(plan.map((e) => e.slot).sort((x, y) => x - y), [1 * 24 + 12, 3 * 24, 4 * 24]);
+  assert.deepEqual(plan.map((e) => e.slot).sort((x, y) => x - y), [1 * 24 + 12, 3 * 24 + 12, 6 * 24 + 12]);
+  // Among Strong hours, the set is still chosen as a whole: two 85s beat one 88 that blocks both.
+  const c = flat(0);
+  c[1 * 24 + 12] = 100; c[3 * 24 + 12] = 88; c[3 * 24 + 0] = 85; c[4 * 24 + 0] = 85;
+  assert.deepEqual(buildSchedule([{ name: 'c', scores: c }], { perWeek: 3 }).map((e) => e.slot).sort((x, y) => x - y), [1 * 24 + 12, 3 * 24, 4 * 24]);
   // Two near-#1 hours elsewhere don't push out the #1 hour itself.
   const b = flat(0);
   b[5 * 24 + 22] = 100; b[4 * 24 + 23] = 96; b[5 * 24 + 5] = 96;
@@ -203,4 +208,15 @@ test('moving onto a post that would land near its own subreddit is warned', () =
   const onB = [...clean, ...warned].filter((o) => o.taken?.name === 'b');
   for (const o of onB) if (o.takenNear) assert.ok(warned.includes(o));
   assert.ok(clean.every((o) => !o.takenNear));
+});
+
+test('a Peak hour beats two higher-scoring Strong hours it would crowd out', () => {
+  const a = flat(5);
+  a[1 * 24 + 20] = 100; // Mon 20:00, #1
+  a[3 * 24 + 8] = 91; // Wed 08:00, Peak, within a day of both Strong hours below
+  a[2 * 24 + 20] = 89; // Tue 20:00, Strong
+  a[3 * 24 + 21] = 89; // Wed 21:00, Strong
+  const plan = buildSchedule([{ name: 'a', scores: a }], { perWeek: 3 });
+  assert.ok(plan.some((e) => e.slot === 3 * 24 + 8), 'the Peak hour is planned');
+  assert.ok(plan.some((e) => e.slot === 1 * 24 + 20), 'the #1 hour is kept');
 });
