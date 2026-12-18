@@ -228,6 +228,12 @@ the holder loses by moving to its next best hour. On the ten creator subreddits 
 the previous best-first assignment placed 9 pairs of posts in the same subreddit less than 24 hours
 apart at three posts a week; the new one places none.
 
+The page then shows each planned hour as a 3-hour window, the strongest three consecutive hours that
+hold it, because a single hour overstates how precise the estimate is. The window's start is the
+suggested posting time, so two windows that overlap still have different start times. People can
+move or swap posts by hand; the planner suggests the subreddit's strongest windows and warns, without
+blocking, when a change puts two posts in one subreddit less than 24 hours apart.
+
 ## 4. Evaluation
 
 ### 4.1 Design

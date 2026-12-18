@@ -1,5 +1,6 @@
 // Posting planner logic with no DOM, so it can be tested in Node: turns each subreddit's
-// best-time scores into a weekly schedule, and the schedule into a spreadsheet or a calendar.
+// best-time scores into a weekly schedule of 3-hour windows, applies hand edits (move and swap),
+// and turns the schedule into a spreadsheet or a calendar.
 
 import { DAYS, dayHour } from './analysis.js';
 
@@ -167,14 +168,199 @@ export function buildSchedule(subs, { perWeek = 3, minGapHours = 24 } = {}) {
   return entries.sort((a, b) => MONDAY_FIRST.indexOf(a.day) - MONDAY_FIRST.indexOf(b.day) || a.hour - b.hour);
 }
 
+/* ---------- 3-hour posting windows and hand edits ---------- */
+
+/** Hours in a posting window. A post is planned for one hour; the window around it is when to post. */
+export const WINDOW_HOURS = 3;
+
+/** Score of the 3-hour window starting at slot `w`, relative to the subreddit's best hour (0 to 100). */
+export function windowScore(scores, w) {
+  const max = Math.max(...scores.filter((v) => Number.isFinite(v)));
+  if (!(max > 0)) return 0;
+  let t = 0;
+  for (let k = 0; k < WINDOW_HOURS; k++) t += Number.isFinite(scores[(w + k) % 168]) ? scores[(w + k) % 168] : 0;
+  return (t / WINDOW_HOURS / max) * 100;
+}
+
+/** Strength of a window: that of its best hour, so a window holding a Peak hour is a Peak window. */
+export function windowStrength(scores, w) {
+  const max = Math.max(...scores.filter((v) => Number.isFinite(v)));
+  let best = 0;
+  for (let k = 0; k < WINDOW_HOURS; k++) { const v = scores[(w + k) % 168]; if (Number.isFinite(v) && v > best) best = v; }
+  return strengthOf(max > 0 ? (best / max) * 100 : 0);
+}
+
+/** The 3-hour window holding `slot` with the highest score: its start slot. */
+export function windowStart(scores, slot) {
+  let best = slot, bestScore = -Infinity;
+  for (let back = WINDOW_HOURS - 1; back >= 0; back--) {
+    const w = (slot - back + 168) % 168, s = windowScore(scores, w);
+    if (s > bestScore) { bestScore = s; best = w; }
+  }
+  return best;
+}
+
+/** A subreddit's `n` strongest windows that don't share an hour, strongest first (start slots). */
+export function topWindows(scores, n = 3) {
+  const order = scores.map((_, w) => [windowScore(scores, w), w]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  const used = new Set(), out = [];
+  for (const [, w] of order) {
+    if (out.length >= n) break;
+    const hours = Array.from({ length: WINDOW_HOURS }, (_, k) => (w + k) % 168);
+    if (hours.some((x) => used.has(x))) continue;
+    hours.forEach((x) => used.add(x));
+    out.push(w);
+  }
+  return out;
+}
+
+const STRENGTH_RANK = { Peak: 0, Strong: 1, Good: 2 };
+
+/**
+ * Add each post's window to a plan from buildSchedule: `win` is the start slot of the strongest
+ * 3-hour window holding the planned hour, and the post's day, hour and strength follow the window.
+ * scoresByName: Map of subreddit name to its 168 scores.
+ */
+export function withWindows(plan, scoresByName) {
+  return plan.map((e) => {
+    const scores = scoresByName.get(e.name);
+    const win = windowStart(scores, e.slot);
+    return { ...e, win, planned: win, day: Math.floor(win / 24), hour: win % 24, strength: windowStrength(scores, win) };
+  }).sort(byWindow);
+}
+
+/** Week order, Monday first, then by start hour. */
+export const byWindow = (a, b) => MONDAY_FIRST.indexOf(a.day) - MONDAY_FIRST.indexOf(b.day) || a.hour - b.hour || a.name.localeCompare(b.name);
+
+/** The same plan with one post moved to the window starting at `to`. */
+function place(e, to, scores) {
+  return { ...e, win: to, day: Math.floor(to / 24), hour: to % 24, strength: windowStrength(scores, to), edited: to !== e.planned };
+}
+
+/**
+ * Apply hand edits to a windowed plan. edits: [{ name, from, to }], each moving the post of
+ * subreddit `name` planned at window `from` to window `to`. Edits that no longer match the plan (the
+ * data was updated since) are skipped and counted in `dropped`.
+ */
+export function applyEdits(plan, edits, scoresByName) {
+  let dropped = 0;
+  const out = plan.map((e) => ({ ...e }));
+  for (const { name, from, to } of edits) {
+    const i = out.findIndex((e) => e.name.toLowerCase() === name.toLowerCase() && e.planned === from);
+    if (i < 0 || !(to >= 0 && to < 168)) { dropped++; continue; }
+    out[i] = place(out[i], to, scoresByName.get(out[i].name));
+  }
+  return { plan: out.sort(byWindow), dropped };
+}
+
+/** The edits that turn the suggested plan into `plan`, for the share link and the browser. */
+export const editsOf = (plan) => plan.filter((e) => e.win !== e.planned).map((e) => ({ name: e.name, from: e.planned, to: e.win }));
+
+/** Edits as text for a link: "name.from.to" joined by "_", which needs no escaping. */
+export const encodeEdits = (edits) => edits.map((x) => `${x.name}.${x.from}.${x.to}`).join('_');
+export function decodeEdits(text) {
+  // Subreddit names may contain "_", so each edit is read as name.from.to from the left.
+  const out = [];
+  const re = /([A-Za-z0-9_]{1,21})\.(\d{1,3})\.(\d{1,3})(?:_|$)/g;
+  for (const m of String(text || '').matchAll(re)) {
+    const from = Number(m[2]), to = Number(m[3]);
+    if (from < 168 && to < 168) out.push({ name: m[1], from, to });
+  }
+  return out;
+}
+
+/** Hours between two windows' starts, the short way round the week. */
+export const windowGap = gap;
+
+/** Another post of the same subreddit less than a day from window `w` (ignoring `except`). */
+export function nearbyPost(plan, name, w, except = null, minGapHours = 24) {
+  return plan.find((o) => o !== except && o.name === name && gap(o.win, w) < minGapHours) || null;
+}
+
+/**
+ * Where a post could move: its subreddit's strongest windows other than the current one, Peak
+ * first, then Strong, then Good, each strongest first. `clean` keeps a day from the subreddit's
+ * other posts; `warned` doesn't (`near` is the post it comes close to). When another post starts in
+ * that window, `taken` is that post, and moving there swaps the two; if that swap lands the other
+ * post within a day of a post in its own subreddit, `takenNear` is that post and the option is warned.
+ */
+export function moveOptions(plan, entry, scores, { limit = 4, look = 14 } = {}) {
+  const clean = [], warned = [];
+  const options = topWindows(scores, look).filter((w) => w !== entry.win)
+    .map((w) => ({ win: w, strength: windowStrength(scores, w), score: windowScore(scores, w) }))
+    .sort((a, b) => STRENGTH_RANK[a.strength] - STRENGTH_RANK[b.strength] || b.score - a.score);
+  for (const o of options) {
+    const near = nearbyPost(plan, entry.name, o.win, entry);
+    const taken = plan.find((p) => p !== entry && p.win === o.win) || null;
+    const takenNear = taken ? nearbyPost(plan, taken.name, entry.win, taken) : null;
+    (near || takenNear ? warned : clean).push({ ...o, near, taken, takenNear });
+  }
+  return { clean: clean.slice(0, limit), warned: warned.slice(0, 2) };
+}
+
+/**
+ * Posts to swap with, best for both first: the two windows' scores, each for the subreddit that
+ * would move there, added up. Swaps that land a post within a day of another post in its
+ * subreddit come last, with `warn` set.
+ */
+export function swapOptions(plan, entry, scoresByName, { limit = 5 } = {}) {
+  const mine = scoresByName.get(entry.name);
+  return plan.filter((o) => o !== entry && o.name !== entry.name && o.win !== entry.win).map((o) => {
+    const theirs = scoresByName.get(o.name);
+    const warn = nearbyPost(plan, entry.name, o.win, entry) || nearbyPost(plan, o.name, entry.win, o);
+    return {
+      other: o,
+      mineGets: { win: o.win, strength: windowStrength(mine, o.win) },
+      theirsGets: { win: entry.win, strength: windowStrength(theirs, entry.win) },
+      value: windowScore(mine, o.win) + windowScore(theirs, entry.win),
+      warn: Boolean(warn),
+    };
+  }).sort((a, b) => a.warn - b.warn || b.value - a.value).slice(0, limit);
+}
+
+/** Move one post; if another post starts in that window, the two swap. Returns the new plan. */
+export function movePost(plan, entry, to, scoresByName) {
+  const taken = plan.find((p) => p !== entry && p.win === to);
+  return plan.map((p) => {
+    if (p === entry) return place(p, to, scoresByName.get(p.name));
+    if (p === taken) return place(p, entry.win, scoresByName.get(p.name));
+    return p;
+  }).sort(byWindow);
+}
+
+/**
+ * Where a day's windows overlap: { count, from, to } in hours of that day (to may pass 24 when the
+ * last window runs past midnight), or null. count is how many posts share some hour with another.
+ */
+export function dayOverlap(items) {
+  const inOverlap = new Set();
+  let from = null, to = null;
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      const s = Math.max(items[i].hour, items[j].hour), e = Math.min(items[i].hour, items[j].hour) + WINDOW_HOURS;
+      if (e > s) {
+        inOverlap.add(i); inOverlap.add(j);
+        from = from === null ? s : Math.min(from, s);
+        to = to === null ? e : Math.max(to, e);
+      }
+    }
+  }
+  return inOverlap.size ? { count: inOverlap.size, from, to } : null;
+}
+
 const csvCell = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 
-/** Spreadsheet of the schedule. The byte-order mark makes Excel read it as UTF-8. */
+/**
+ * Spreadsheet of the schedule. The byte-order mark makes Excel read it as UTF-8. Day and time are
+ * the window's start (when to post), Window its full span, and Edited says whether the person
+ * moved the post from where the planner put it.
+ */
 export function scheduleToCSV(entries, { timeZone, hourText }) {
-  const rows = [['Day', `Time (${timeZone})`, 'Subreddit', 'Strength', 'Score vs its best hour', 'Post link', 'Subreddit', 'Rules']];
+  const rows = [['Day', `Time (${timeZone})`, 'Window', 'Subreddit', 'Strength', 'Edited', 'Post link', 'Subreddit', 'Rules']];
   for (const e of entries) {
     const l = redditLinks(e.name);
-    rows.push([DAYS[e.day], hourText(e.hour), `r/${e.name}`, e.strength, e.relative, l.post, l.open, l.rules]);
+    const window = `${hourText(e.hour)} to ${hourText((e.hour + WINDOW_HOURS) % 24)}`;
+    rows.push([DAYS[e.day], hourText(e.hour), window, `r/${e.name}`, e.strength, e.edited ? 'Yes' : 'No', l.post, l.open, l.rules]);
   }
   return '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
@@ -200,9 +386,10 @@ export function nextOccurrence(day, hour, timeZone, now = Date.now()) {
 }
 
 /**
- * Weekly repeating calendar reminders, one per scheduled post, with the post link attached.
- * Times are written in the chosen IANA zone (TZID), which Google, Apple and Outlook calendars
- * resolve themselves, so the reminders stay at the same local hour across daylight saving.
+ * Weekly repeating calendar reminders, one per scheduled post, with the post link attached. Each
+ * event covers the post's 3-hour window and reminds at its start. Times are written in the chosen
+ * IANA zone (TZID), which Google, Apple and Outlook calendars resolve themselves, so the reminders
+ * stay at the same local hour across daylight saving.
  */
 export function scheduleToICS(entries, { timeZone, now = Date.now() }) {
   const stamp = new Date(now).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
@@ -211,13 +398,13 @@ export function scheduleToICS(entries, { timeZone, now = Date.now() }) {
     const l = redditLinks(e.name);
     lines.push(
       'BEGIN:VEVENT',
-      `UID:${e.name.toLowerCase()}-${e.slot}@tidewatch`,
+      `UID:${e.name.toLowerCase()}-${e.win ?? e.slot}@tidewatch`,
       `DTSTAMP:${stamp}`,
       `DTSTART;TZID=${timeZone}:${nextOccurrence(e.day, e.hour, timeZone, now)}`,
-      'DURATION:PT30M',
+      `DURATION:PT${WINDOW_HOURS}H`,
       'RRULE:FREQ=WEEKLY',
       `SUMMARY:${icsText(`Post to r/${e.name}`)}`,
-      `DESCRIPTION:${icsText(`${e.strength} time for r/${e.name}. Post: ${l.post}\nRules: ${l.rules}`)}`,
+      `DESCRIPTION:${icsText(`${e.strength} ${WINDOW_HOURS}-hour window for r/${e.name}. Post: ${l.post}\nRules: ${l.rules}`)}`,
       `URL:${l.post}`,
       'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsText(`Post to r/${e.name}`)}`, 'TRIGGER:PT0M', 'END:VALARM',
       'END:VEVENT');

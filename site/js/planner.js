@@ -1,8 +1,13 @@
-// Posting planner page: reads several subreddits, then lays out a week of posts at their best hours.
+// Posting planner page: reads several subreddits, lays out a week of posts in their best 3-hour
+// windows (printed zine style), and lets people move or swap posts in a Change dialog.
 import { SOURCES, scheduleBackgroundRefresh, savedReadCount, forgetSavedReads } from './sources.js';
-import { analyze, DAYS, hourLabel, dayHour, rankSlots } from './analysis.js';
+import { analyze, DAYS, hourLabel, dayHour } from './analysis.js';
 import { renderHeatmap, legend } from './charts.js';
-import { buildSchedule, scheduleToCSV, scheduleToICS, parseSubreddits, redditLinks, MONDAY_FIRST } from './planner-core.js';
+import {
+  buildSchedule, scheduleToCSV, scheduleToICS, parseSubreddits, redditLinks, MONDAY_FIRST, WINDOW_HOURS,
+  withWindows, windowStrength, windowGap, topWindows, applyEdits, editsOf, encodeEdits, decodeEdits,
+  moveOptions, swapOptions, movePost, nearbyPost, dayOverlap,
+} from './planner-core.js';
 import { h, timeZones, download, localZone, hour12, setupForgetButton, setupFeedbackLink, feedbackHref } from './ui.js';
 import { initTheme } from './theme.js';
 
@@ -31,6 +36,10 @@ const state = {
   timeZone: localZone,
   controller: null,
   heatSub: null, // subreddit shown in the heatmap at the bottom
+  // Posts moved by hand: [{ name, from, to }] in window start slots. They live in the page link
+  // (edits=...), so a copied link, a reload or a bookmark keeps them; nothing else stores them.
+  edits: [],
+  droppedEdits: 0, // edits from the link that no longer matched the plan
 };
 
 /* ---------- form ---------- */
@@ -47,6 +56,7 @@ function syncURL() {
   if (state.perWeek !== 3) q.set('per', state.perWeek);
   if (state.metric !== 'upvotes') q.set('metric', state.metric);
   if (state.timeZone !== localZone) q.set('tz', state.timeZone);
+  if (state.edits.length) q.set('edits', encodeEdits(state.edits));
   history.replaceState(null, '', q.toString() ? `?${q}` : location.pathname);
 }
 
@@ -65,13 +75,16 @@ form.addEventListener('submit', (e) => {
   error.hidden = true;
   readForm();
   state.subs = subs;
+  clearEdits();
   syncURL();
   readAll();
 });
-// Changing an option after the reads only redraws the plan; nothing is read again.
+// Changing an option after the reads only redraws the plan; nothing is read again. Hand edits
+// belong to the plan they were made on, so a new plan starts without them.
 for (const el of [perSelect, metricSelect, tzSelect]) {
-  el.addEventListener('change', () => { readForm(); syncURL(); if (state.reads.size) render(); });
+  el.addEventListener('change', () => { readForm(); clearEdits(); syncURL(); if (state.reads.size) render(); });
 }
+function clearEdits() { state.edits = []; state.droppedEdits = 0; }
 
 /* ---------- reading ---------- */
 const progressHost = $('plan-progress');
@@ -214,38 +227,71 @@ function render() {
   if (!analyzed.length && !failed.length) { host.hidden = true; return; }
   host.hidden = false;
 
-  const plan = buildSchedule(analyzed, { perWeek: state.perWeek });
-  const now = dayHour(Date.now(), state.timeZone);
-  const nowKey = (MONDAY_FIRST.indexOf(now.day) * 24) + now.hour;
-  const upcoming = plan.find((e) => MONDAY_FIRST.indexOf(e.day) * 24 + e.hour >= nowKey) || plan[0];
-  const fileBase = `posting-plan-${new Date().toISOString().slice(0, 10)}`;
+  const scoresByName = new Map(analyzed.map((a) => [a.name, a.scores]));
+  const suggested = withWindows(buildSchedule(analyzed, { perWeek: state.perWeek }), scoresByName);
+  // Edits for subreddits still being read wait; the rest are applied, and ones that no longer
+  // match the plan (the data changed since the link was made) are dropped and mentioned.
+  const loaded = new Set(analyzed.map((a) => a.name.toLowerCase()));
+  const pending = state.edits.filter((x) => !loaded.has(x.name.toLowerCase()));
+  const { plan, dropped } = applyEdits(suggested, state.edits.filter((x) => loaded.has(x.name.toLowerCase())), scoresByName);
+  if (dropped) state.droppedEdits += dropped;
+  state.edits = [...editsOf(plan), ...pending];
+  syncURL();
+  view = { plan, scoresByName };
 
-  const actions = h('div', { class: 'planner-actions' },
-    h('button', { type: 'button', class: 'btn btn-quiet', onclick: () => download(`${fileBase}.csv`, scheduleToCSV(plan, { timeZone: state.timeZone, hourText }), 'text/csv;charset=utf-8') }, 'Download spreadsheet'),
-    h('button', { type: 'button', class: 'btn btn-quiet', onclick: () => download(`${fileBase}.ics`, scheduleToICS(plan, { timeZone: state.timeZone }), 'text/calendar;charset=utf-8') }, 'Add reminders to calendar'),
-    h('button', { type: 'button', class: 'btn btn-quiet', onclick: (e) => copyLink(e.currentTarget) }, 'Copy link to this plan'));
+  const now = dayHour(Date.now(), state.timeZone);
+  const weekKey = (day, hour) => MONDAY_FIRST.indexOf(day) * 24 + hour;
+  const nowKey = weekKey(now.day, now.hour);
+  const upcoming = plan.find((e) => weekKey(e.day, e.hour) >= nowKey) || plan[0];
+  const fileBase = `posting-plan-${new Date().toISOString().slice(0, 10)}`;
+  const editedCount = plan.filter((e) => e.edited).length;
+  const subCount = new Set(plan.map((e) => e.name)).size;
 
   const days = MONDAY_FIRST.map((d) => {
     const items = plan.filter((e) => e.day === d);
     const isToday = d === now.day;
-    return h('section', { class: `plan-day${isToday ? ' today' : ''}` },
-      h('h3', {}, DAYS[d], isToday ? h('span', { class: 'today-tag' }, 'Today') : null),
+    const overlap = dayOverlap(items);
+    return h('section', { class: `z-day${isToday ? ' today' : ''}`, 'aria-labelledby': `z-day-${d}` },
+      h('div', { class: 'z-day-head' },
+        h('h3', { id: `z-day-${d}` }, DAYS[d]),
+        isToday ? h('span', { class: 'z-today' }, 'Today') : null,
+        h('span', { class: 'z-count' }, items.length === 1 ? '1 post' : `${items.length} posts`)),
+      items.length ? strip(items) : null,
+      overlap ? h('p', { class: 'z-overlap' }, h('b', {}, `${overlap.count} windows overlap`), ` between ${hourText(overlap.from % 24)} and ${hourText(overlap.to % 24)}.`) : null,
       items.length
-        ? h('ol', { class: 'plan-list' }, items.map((e) => {
-          const l = redditLinks(e.name);
-          return h('li', { class: e === upcoming ? 'next' : null },
-            h('span', { class: 'time' }, hourText(e.hour)),
-            h('span', { class: 'sub' }, h('a', { href: l.open, target: '_blank', rel: 'noopener noreferrer' }, subName(e.name)),
-              h('span', { class: `strength ${e.strength.toLowerCase()}` }, e.strength),
-              e === upcoming ? h('span', { class: 'next-tag' }, 'Next') : null),
-            h('span', { class: 'links' },
-              h('a', { class: 'post-link', href: l.post, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Post to r/${e.name}` }, 'Post'),
-              h('a', { href: l.rules, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Rules of r/${e.name}` }, 'Rules')));
-        }))
+        ? h('ol', { class: 'z-rows' }, items.map((e) => postRow(e, e === upcoming, plan)))
         : h('p', { class: 'plan-empty' }, 'No posts planned'));
   });
 
-  const summaryRows = analyzed.map(({ name, data, r }) => {
+  const actions = h('div', { class: 'z-actions' },
+    h('button', { type: 'button', class: 'zbtn solid', onclick: () => download(`${fileBase}.csv`, scheduleToCSV(plan, { timeZone: state.timeZone, hourText }), 'text/csv;charset=utf-8') }, 'Download spreadsheet'),
+    h('button', { type: 'button', class: 'zbtn', onclick: () => download(`${fileBase}.ics`, scheduleToICS(plan, { timeZone: state.timeZone }), 'text/calendar;charset=utf-8') }, 'Add to calendar'),
+    h('button', { type: 'button', class: 'zbtn', onclick: (e) => copyLink(e.currentTarget) }, 'Copy link'));
+
+  const words = h('span', { class: 'z-words' }, h('span', {}, 'Your'), ' ', h('span', {}, 'week'));
+  const mast = h('header', { class: 'z-mast' },
+    // The pink copy is printed slightly off register under the navy one; screen readers get one.
+    h('h2', { class: 'z-title', tabindex: '-1' }, h('span', { class: 'plate-pink', 'aria-hidden': 'true' }, words.cloneNode(true)), h('span', { class: 'plate-ink' }, words)),
+    h('div', { class: 'z-side' },
+      h('p', { class: 'z-summary' }, h('b', {}, `${plan.length} ${plan.length === 1 ? 'post' : 'posts'} in ${subCount} ${subCount === 1 ? 'subreddit' : 'subreddits'}.`),
+        ` Each one sits in one of that subreddit’s strongest ${WINDOW_HOURS}-hour windows, at least 24 hours from your other posts there. Times are ${state.timeZone}.`),
+      actions,
+      h('div', { class: 'z-key' },
+        h('dl', { 'aria-label': 'How to read the strips' },
+          [['peak', 'Peak'], ['strong', 'Strong'], ['good', 'Good'], ['over', 'Overlap']].map(([k, label]) => h('div', {}, h('dt', { class: `ink-${k}` }), h('dd', {}, label)))),
+        h('p', {}, 'Peak windows hold an hour within 10% of that subreddit’s best hour of the week, Strong ones within 30%. Where windows overlap the inks print over each other; each post has its own start time, so posting at the start of its window keeps them apart.'))));
+
+  const notices = [];
+  if (editedCount) {
+    notices.push(h('div', { class: 'z-stop', role: 'status' },
+      h('p', {}, `You changed ${editedCount === 1 ? '1 post' : `${editedCount} posts`}. The spreadsheet, calendar reminders and link include your changes.`),
+      h('button', { type: 'button', class: 'zbtn', onclick: resetEdits }, 'Reset to suggested plan')));
+  }
+  if (state.droppedEdits) {
+    notices.push(h('p', { class: 'notice' }, `${state.droppedEdits === 1 ? '1 change' : `${state.droppedEdits} changes`} from this link no longer matched the plan, because the subreddits’ data was updated since, so ${state.droppedEdits === 1 ? 'it was' : 'they were'} left out.`));
+  }
+
+  const summaryRows = analyzed.map(({ name, data, r, scores }) => {
     const l = redditLinks(name);
     const members = data.profile.stats?.find((s) => s.label === 'Members')?.value;
     const conf = confidence(r);
@@ -253,26 +299,22 @@ function render() {
       h('th', { scope: 'row' },
         h('a', { href: l.open, target: '_blank', rel: 'noopener noreferrer' }, subName(name)),
         h('span', { class: 'sub-meta' }, `${members ? `${members} members, ` : ''}${r.counts.eligible.toLocaleString()} posts read`)),
-      // The same #1 to #3 marks as the heatmap above, darkest first.
-      h('td', {}, h('ol', { class: 'time-chips', 'aria-label': 'Best times, strongest first' },
-        r.top.slice(0, 3).map((s, i) => h('li', { class: `chip chip-${i + 1}` }, h('span', { class: 'chip-rank', 'aria-hidden': 'true' }, String(i + 1)), `${DAYS[s.day].slice(0, 3)} ${hourText(s.hour)}`)))),
+      // The same #1 to #3 marks as the heatmap below, darkest first.
+      h('td', {}, h('ol', { class: 'time-chips', 'aria-label': 'Best windows, strongest first' },
+        topWindows(scores).map((w, i) => h('li', { class: `chip chip-${i + 1}` }, h('span', { class: 'chip-rank', 'aria-hidden': 'true' }, String(i + 1)), `${DAYS[Math.floor(w / 24)].slice(0, 3)} ${windowText(w)}`)))),
       h('td', { 'data-label': 'Based on' }, h('span', { class: `tag tag-${conf.level}`, title: conf.tip }, conf.label)),
       h('td', { class: 'num', 'data-label': 'Removed by Reddit' }, removalTag(r.removals)),
       h('td', { class: 'num' }, h('a', { href: `./?source=reddit&q=${encodeURIComponent(name)}`, 'aria-label': `Full analysis of r/${name}` }, 'Details')));
   });
 
   host.replaceChildren(...[
-    h('div', { class: 'planner-head' },
-      h('div', {}, h('h2', {}, 'Your week'),
-        h('p', {}, `${plan.length} posts across ${analyzed.length} subreddit${analyzed.length === 1 ? '' : 's'}, each at one of its strongest hours. Posts in the same subreddit are at least 24 hours apart, and no two posts share an hour. Times are in ${state.timeZone}.`)),
-      actions),
-    h('div', { class: 'plan-week' }, days),
-    h('p', { class: 'planner-hint' }, 'Peak means within 10% of that subreddit’s best hour of the week, and Strong means within 30%. Check each subreddit’s rules before posting: many allow one post a day, and some need verification first.'),
+    h('div', { class: 'zine' }, mast, ...notices, h('div', { class: 'z-sheet' }, days),
+      h('p', { class: 'planner-hint z-rules-hint' }, 'Check each subreddit’s rules before posting: many allow one post a day, and some need verification first. Change on any post shows its rules.')),
     analyzed.length ? heatPanel(analyzed, plan, now) : null,
     h('section', { class: 'panel planner-summary' },
-      h('div', { class: 'panel-head' }, h('h3', {}, 'Best times by subreddit'), h('p', {}, 'Each subreddit’s three strongest hours, numbered like the heatmap.')),
+      h('div', { class: 'panel-head' }, h('h3', {}, 'Best times by subreddit'), h('p', {}, `Each subreddit’s three strongest ${WINDOW_HOURS}-hour windows, numbered like the heatmap.`)),
       h('div', { class: 'table-scroll' }, h('table', { class: 'data' },
-        h('thead', {}, h('tr', {}, ['Subreddit', 'Best times', 'Based on', 'Removed by Reddit', ''].map((c, i) => h('th', { scope: 'col', class: i >= 3 ? 'num' : null }, c)))),
+        h('thead', {}, h('tr', {}, ['Subreddit', 'Best windows', 'Based on', 'Removed by Reddit', ''].map((c, i) => h('th', { scope: 'col', class: i >= 3 ? 'num' : null }, c)))),
         h('tbody', {}, summaryRows))),
       tagKey(analyzed),
       feedbackHref() ? h('p', { class: 'panel-foot' }, h('span', {}, 'Posted at these times? ', h('a', { href: feedbackHref({ topic: 'times' }) }, 'Tell us how it went'), ', or suggest a subreddit to load every day.')) : null),
@@ -281,17 +323,151 @@ function render() {
   drawHeat?.();
 }
 
+/* ---------- the week, zine style ---------- */
+let view = null; // { plan, scoresByName } of the last render, for the Change dialog
+const windowText = (w) => `${hourText(w % 24)} to ${hourText((w + WINDOW_HOURS) % 24)}`;
+const shortWhen = (w) => `${DAYS[Math.floor(w / 24)].slice(0, 3)} ${hourText(w % 24)}`;
+const postKey = (e) => `${e.name}|${e.planned}`;
+const mark = (strength) => h('span', { class: `z-str ink-${strength.toLowerCase()}` }, strength);
+const WARN_PATH = 'M10.3 4.6 3 17.5A2 2 0 0 0 4.7 20.5h14.6a2 2 0 0 0 1.7-3L13.7 4.6a2 2 0 0 0-3.4 0ZM12 10v4M12 17h.01';
+function warnIcon() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('class', 'z-icon'); svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', WARN_PATH);
+  svg.append(path);
+  return svg;
+}
+const warning = (text) => h('span', { class: 'z-warn' }, warnIcon(), h('span', {}, h('b', {}, 'Warning. '), text));
+
+/** A day's windows printed on one 24-hour strip; overlapping inks blend. Decorative: the rows say it all. */
+function strip(items) {
+  const bed = h('div', { class: 'z-bed' });
+  for (const e of items) {
+    const bar = h('i', { class: `ink-${e.strength.toLowerCase()}` });
+    bar.style.setProperty('--s', e.hour);
+    bar.style.setProperty('--e', Math.min(e.hour + WINDOW_HOURS, 24));
+    bed.append(bar);
+  }
+  const tick = (at, text) => { const b = h('b', {}, text); b.style.left = `${at}%`; return b; };
+  return h('div', { class: 'z-strip', 'aria-hidden': 'true' }, bed,
+    h('div', { class: 'z-ticks' }, tick(0, hourText(0)), tick(25, hourText(6)), tick(50, hourText(12)), tick(75, hourText(18)), tick(100, hourText(0))));
+}
+
+function postRow(e, isNext, plan) {
+  const l = redditLinks(e.name);
+  const near = e.edited ? nearbyPost(plan, e.name, e.win, e) : null;
+  return h('li', { class: `z-row${isNext ? ' next' : ''}${e.edited ? ' edited' : ''}` },
+    h('span', { class: 'z-t' }, h('b', {}, hourText(e.hour)), h('span', {}, `to ${hourText((e.hour + WINDOW_HOURS) % 24)}`)),
+    h('span', { class: 'z-who' },
+      h('a', { class: 'z-name', href: l.open, target: '_blank', rel: 'noopener noreferrer' }, subName(e.name)),
+      mark(e.strength),
+      isNext ? h('span', { class: 'z-next' }, 'Next') : null,
+      e.edited ? h('span', { class: 'z-edited' }, 'Changed by you') : null),
+    h('span', { class: 'z-acts' },
+      h('a', { class: `zbtn${isNext ? ' solid' : ''}`, href: l.post, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Post to r/${e.name}` }, 'Post'),
+      h('button', { type: 'button', class: 'zbtn quiet', 'data-post': postKey(e), 'aria-label': `Change the r/${e.name} post on ${DAYS[e.day]} at ${hourText(e.hour)}`, onclick: () => openChange(e) }, 'Change')),
+    near ? h('p', { class: 'z-row-warn' }, warning(`Within a day of your ${DAYS[near.day]} ${hourText(near.hour)} post here. Many subreddits allow one post a day.`)) : null);
+}
+
+/* ---------- editing: the Change dialog ---------- */
+function commit(newPlan, focusKey) {
+  state.edits = [...editsOf(newPlan), ...state.edits.filter((x) => !newPlan.some((e) => e.name.toLowerCase() === x.name.toLowerCase()))];
+  render();
+  // The rows were redrawn, so put focus back on the moved post's Change button.
+  document.querySelector(`[data-post="${CSS.escape(focusKey)}"]`)?.focus();
+}
+
+function resetEdits() {
+  state.edits = [];
+  state.droppedEdits = 0;
+  render();
+  $('plan-results').querySelector('.z-title')?.focus();
+}
+
+function openChange(entry) {
+  const { plan, scoresByName } = view;
+  const scores = scoresByName.get(entry.name);
+  const l = redditLinks(entry.name);
+  const dialog = h('dialog', { class: 'z-slip', 'aria-labelledby': 'z-slip-title' });
+  const body = h('div', { class: 'z-slip-body' });
+  const done = (newPlan) => { dialog.close(); commit(newPlan, postKey(entry)); };
+
+  const option = ({ when, strength, notes = [], label, onclick, current = false, extraClass = '' }) => h('div', { class: `z-opt${current ? ' current' : ''}${extraClass}` },
+    h('span', { class: 'z-when' }, ...when),
+    h('span', { class: 'z-meta' }, strength ? mark(strength) : null, ...notes),
+    h('button', { type: 'button', class: `zbtn${current ? '' : ' solid'}`, onclick }, label));
+  const whenOf = (w) => [h('b', {}, shortWhen(w)), h('span', {}, `to ${hourText((w + WINDOW_HOURS) % 24)}`)];
+
+  const moveTab = () => {
+    const { clean, warned } = moveOptions(plan, entry, scores);
+    const toOption = (o) => option({
+      when: whenOf(o.win),
+      strength: o.strength,
+      notes: [
+        o.near ? warning(`Within a day of your ${DAYS[o.near.day]} ${hourText(o.near.hour)} post here.`) : null,
+        o.taken ? h('span', {}, `Swaps with r/${o.taken.name}, which moves to ${DAYS[entry.day]} ${windowText(entry.win)}.`) : null,
+        o.takenNear ? warning(`That puts r/${o.taken.name} within a day of its ${DAYS[o.takenNear.day]} ${hourText(o.takenNear.hour)} post.`) : null,
+      ].filter(Boolean),
+      label: 'Move here',
+      onclick: () => done(movePost(plan, entry, o.win, scoresByName)),
+    });
+    return [
+      option({ when: [...whenOf(entry.win), h('span', { class: 'z-next' }, 'Now')], strength: entry.strength, label: 'Keep', current: true, onclick: () => dialog.close() }),
+      clean.length ? [h('h3', { class: 'z-group' }, 'Best open times'), clean.map(toOption)] : null,
+      entry.planned !== entry.win ? option({ when: whenOf(entry.planned), strength: windowStrength(scores, entry.planned), notes: [h('span', {}, 'Where the planner put it')], label: 'Move back', onclick: () => done(movePost(plan, entry, entry.planned, scoresByName)) }) : null,
+      warned.length ? [h('h3', { class: 'z-group' }, 'Also possible, with a warning'), warned.map(toOption)] : null,
+    ].flat(2).filter(Boolean);
+  };
+
+  const swapTab = () => {
+    const swaps = swapOptions(plan, entry, scoresByName);
+    if (!swaps.length) return [h('p', { class: 'z-empty' }, 'There are no posts in other subreddits to swap with.')];
+    return [h('h3', { class: 'z-group' }, 'Best swaps for both'), ...swaps.map((s) => option({
+      extraClass: ' swap',
+      when: [h('b', {}, `r/${s.other.name}`), h('span', {}, `now ${shortWhen(s.other.win)} to ${hourText((s.other.win + WINDOW_HOURS) % 24)}`)],
+      notes: [h('span', { class: 'z-land' },
+        h('span', {}, `r/${entry.name} moves to ${DAYS[s.other.day].slice(0, 3)} ${windowText(s.other.win)} `, mark(s.mineGets.strength)),
+        h('span', {}, `r/${s.other.name} moves to ${DAYS[entry.day].slice(0, 3)} ${windowText(entry.win)} `, mark(s.theirsGets.strength)),
+        s.warn ? warning('One of them lands within a day of another post in its subreddit.') : null)],
+      label: 'Swap',
+      onclick: () => done(movePost(plan, entry, s.other.win, scoresByName)),
+    }))];
+  };
+
+  const tabs = [['move', 'Move to another time', moveTab], ['swap', 'Swap with another post', swapTab]];
+  const tabButtons = tabs.map(([key, label, fill]) => h('button', { type: 'button', 'aria-pressed': String(key === 'move'), onclick: (ev) => {
+    for (const b of tabButtons) b.setAttribute('aria-pressed', String(b === ev.currentTarget));
+    body.replaceChildren(...fill());
+    body.scrollTop = 0;
+  } }, label));
+  body.replaceChildren(...moveTab());
+
+  dialog.append(
+    h('div', { class: 'z-slip-head' },
+      h('h2', { id: 'z-slip-title' }, `r/${entry.name}, ${DAYS[entry.day]}`),
+      h('p', { class: 'z-now' }, `Now ${windowText(entry.win)}, ${entry.strength}. `, h('a', { href: l.rules, target: '_blank', rel: 'noopener noreferrer' }, 'Subreddit rules')),
+      h('div', { class: 'z-tabs', role: 'group', 'aria-label': 'How to change this post' }, tabButtons)),
+    body,
+    h('div', { class: 'z-slip-foot' }, h('span', {}, 'Warnings never block a change.'), h('button', { type: 'button', class: 'zbtn', onclick: () => dialog.close() }, 'Cancel')));
+  // A click on the dimmed backdrop (the dialog element itself, outside its content) closes it.
+  dialog.addEventListener('click', (ev) => { if (ev.target === dialog) dialog.close(); });
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 /* ---------- weekly heatmap, one subreddit at a time ---------- */
 let drawHeat = null;
 
-/** Why one of a subreddit's top hours isn't in the plan, in a short sentence (null if it is). */
-function whyNotPlanned(slot, name, plan) {
+/** Why one of a subreddit's top windows isn't in the plan, in a short sentence (null if it is). */
+function whyNotPlanned(w, name, plan) {
   const mine = plan.filter((e) => e.name === name);
-  if (mine.some((e) => e.slot === slot)) return null;
-  const near = mine.find((e) => { const d = Math.abs(e.slot - slot) % 168; return Math.min(d, 168 - d) < 24; });
+  if (mine.some((e) => windowGap(e.win, w) < WINDOW_HOURS)) return null;
+  const near = mine.find((e) => windowGap(e.win, w) < 24);
   if (near) return `within a day of your ${DAYS[near.day]} ${hourText(near.hour)} post here, and posts in one subreddit stay at least 24 hours apart`;
-  const other = plan.find((e) => e.slot === slot);
-  if (other) return `taken by your r/${other.name} post, and the plan never puts two posts in the same hour`;
+  const other = plan.find((e) => e.win === w);
+  if (other) return `taken by your r/${other.name} post, and no two posts start at the same hour`;
   return `left out because your plan already has ${mine.length} post${mine.length === 1 ? '' : 's'} here this week`;
 }
 function heatPanel(analyzed, plan, now) {
@@ -303,16 +479,22 @@ function heatPanel(analyzed, plan, now) {
   drawHeat = () => {
     drawHeat = null;
     const { name, r, scores } = analyzed.find((a) => a.name === state.heatSub);
-    const planned = new Set(plan.filter((e) => e.name === name).map((e) => e.slot));
-    const ranks = new Map(rankSlots(scores, 3).map((s, i) => [s.slot, i + 1]));
+    const mine = plan.filter((e) => e.name === name);
+    // Every hour of each planned window is ringed.
+    const planned = new Set(mine.flatMap((e) => Array.from({ length: WINDOW_HOURS }, (_, k) => (e.win + k) % 168)));
+    // #1 to #3 sit on the first hour of the subreddit's three strongest windows.
+    const tops = topWindows(scores, 3);
+    const ranks = new Map(tops.map((w, i) => [w, i + 1]));
     const base = r.basis === 'best'
-      ? `Every hour of the week for r/${name}. The stronger the blue, the better; #1 to #3 are its strongest hours, and ringed hours are in your plan.`
-      : `Every hour of the week for r/${name}, based on when it is most active. The stronger the blue, the busier; ringed hours are in your plan.`;
-    // Say why a top-three hour isn't in the plan, so a missing #2 or #3 doesn't look like a mistake.
-    const skipped = [...ranks].filter(([slot]) => !planned.has(slot));
+      ? `Every hour of the week for r/${name}. The stronger the blue, the better; #1 to #3 start its three strongest ${WINDOW_HOURS}-hour windows, and ringed hours are your planned windows.`
+      : `Every hour of the week for r/${name}, based on when it is most active. The stronger the blue, the busier; ringed hours are your planned windows.`;
+    // Say why a top window isn't in the plan, so a missing #2 or #3 doesn't look like a mistake.
     const byReason = new Map();
-    for (const [slot, rank] of skipped) { const why = whyNotPlanned(slot, name, plan); (byReason.get(why) || byReason.set(why, []).get(why)).push(`#${rank}`); }
-    const reasons = [...byReason].map(([why, ranks2]) => `${ranks2.join(' and ')} ${ranks2.length === 1 ? 'is' : 'are'} ${why}.`);
+    tops.forEach((w, i) => {
+      const why = whyNotPlanned(w, name, plan);
+      if (why) (byReason.get(why) || byReason.set(why, []).get(why)).push(`#${i + 1}`);
+    });
+    const reasons = [...byReason].map(([why, rs]) => `${rs.join(' and ')} ${rs.length === 1 ? 'is' : 'are'} ${why}.`);
     desc.textContent = reasons.length ? `${base} ${reasons.join(' ')}` : base;
     renderHeatmap(host, {
       values: scores,
@@ -323,10 +505,11 @@ function heatPanel(analyzed, plan, now) {
       label: `Heatmap of the best times to post on r/${name} by day and hour`,
       tipLines: (slot) => {
         const d = Math.floor(slot / 24), hr = slot % 24, v = scores[slot];
+        const rank = ranks.get(slot);
         return [
-          `${DAYS[d]} ${hourRange(hr)}${ranks.get(slot) ? ` · #${ranks.get(slot)}` : ''}${slot === now.day * 24 + now.hour ? ' (now)' : d === now.day ? ' (today)' : ''}`,
+          `${DAYS[d]} ${hourRange(hr)}${rank ? ` · #${rank}` : ''}${slot === now.day * 24 + now.hour ? ' (now)' : d === now.day ? ' (today)' : ''}`,
           v === null ? 'No data for this hour' : `Score ${Math.round(v)} of 100`,
-          planned.has(slot) ? 'In your plan' : ranks.get(slot) ? `Not in your plan: ${whyNotPlanned(slot, name, plan)}` : '',
+          planned.has(slot) ? 'In your plan' : rank ? `Window #${rank} not in your plan: ${whyNotPlanned(slot, name, plan)}` : '',
         ].filter(Boolean);
       },
     });
@@ -345,7 +528,7 @@ async function copyLink(button) {
   } catch {
     button.textContent = 'Couldn’t copy. Use the address bar.';
   }
-  setTimeout(() => { button.textContent = 'Copy link to this plan'; }, 2500);
+  setTimeout(() => { button.textContent = 'Copy link'; }, 2500);
 }
 
 /* ---------- start from a shared link ---------- */
@@ -355,6 +538,7 @@ if (params.get('per') && [...perSelect.options].some((o) => o.value === params.g
 if (params.get('metric') && [...metricSelect.options].some((o) => o.value === params.get('metric'))) metricSelect.value = params.get('metric');
 tzSelect.value = [...tzSelect.options].some((o) => o.value === params.get('tz')) ? params.get('tz') : localZone;
 readForm();
+state.edits = decodeEdits(params.get('edits'));
 if (sharedSubs.length) {
   subsInput.value = sharedSubs.join(', ');
   state.subs = sharedSubs;
