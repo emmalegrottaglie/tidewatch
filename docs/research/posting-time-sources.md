@@ -6,6 +6,9 @@ Source review for the Tidewatch methodology paper. Compiled 30 November 2026.
 adds two 2026 vendor studies (KissMyPost; Syften) and their implications;
 [`trans-sex-worker-online-strategies.md`](trans-sex-worker-online-strategies.md) covers
 moderation, privacy and safety evidence for trans sex worker communities;
+[`nsfw-social-media-posting-times.md`](nsfw-social-media-posting-times.md) (18 December 2026)
+collects external NSFW and Fansly posting-time evidence, which remains adjacent viewer-traffic,
+platform-mechanics and practitioner material rather than a direct posting-time study;
 [`README.md`](README.md) indexes the research folder. The gap below on NSFW and very small
 communities stands.
 
@@ -34,7 +37,7 @@ The description of Tidewatch below follows the current code in `site/js/analysis
 
 - No source found here gives one best time that holds across subreddits. Several sources (Spasojevic et al. 2015, Sprout Social, Later, Hootsuite) say recommendations need to be specific to an audience.
 - No peer-reviewed study found here measures hour-of-week effects per subreddit with an out-of-time test, which is what Tidewatch's backtest does. The backtest is therefore closer to new evidence than to a replication.
-- Nothing found here addresses NSFW or very small communities specifically. The one paper with an NSFW flag (Barnes et al. 2021) reports no result for it.
+- Nothing found here addresses NSFW or very small communities specifically. The one paper with an NSFW flag (Barnes et al. 2021) reports no result for it. The separate 18 December 2026 review [`nsfw-social-media-posting-times.md`](nsfw-social-media-posting-times.md) adds adjacent adult-platform traffic, Fansly mechanics and practitioner claims, but still no direct NSFW posting-time study.
 - Reddit's current ranking code is not public. The `_hot` function is from the open-source codebase archived in November 2017. Reddit has since moved home feeds to personalised sorts, but that history could only be checked through secondary sources (section D).
 
 **Tensions with Tidewatch's approach**
@@ -300,5 +303,5 @@ These were found but could not be read in primary form. They are not used as evi
 4. **Should shrinkage be estimated?** Replacing the fixed 8 and 3 pseudo-posts with weights estimated from the between-slot variance (B2) would make the method empirical Bayes in the strict sense and might adapt better to large and small subreddits.
 5. **More splits.** Moving from 3 fixed halvings to many random day-level halvings (B3) would reduce noise in the reliability index at little cost.
 6. **Longer rolling-origin backtest.** Cut-off dates spread over months (B5) would show whether the backtest result is stable over time and across seasons (for example, weekday patterns around holidays).
-7. **NSFW and niche communities.** No evidence was found either way. Small communities are where pooling and the reliability gate matter most, so a per-size breakdown of the backtest would add evidence that does not exist yet.
+7. **NSFW and niche communities.** No direct external evidence was found either way here; the 18 December 2026 review [`nsfw-social-media-posting-times.md`](nsfw-social-media-posting-times.md) covers adjacent traffic and platform guidance but no posting-time effect study. Small communities are where pooling and the reliability gate matter most, so a per-size breakdown of the backtest would add evidence that does not exist yet.
 8. **Primary source for Reddit's current ranking.** Since 2017 the ranking code has not been public. Any claim in the paper about how today's feeds weigh recency should cite a Reddit primary source (D).

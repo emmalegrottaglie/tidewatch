@@ -11,7 +11,11 @@ alongside that earlier evidence, and translates the combined picture into concre
   large is the association, and what does that mean for a community-specific best-time tool?
 - **Scope.** Public Reddit posts. The 2026 studies cover general and technical subreddits. Neither
   covers NSFW communities, and neither measures small communities below 1,000 posts in each study
-  period. Evidence on those communities is still mostly Tidewatch's own snapshots and backtests.
+  period. External evidence on NSFW and Fansly is collected separately in
+  [`nsfw-social-media-posting-times.md`](nsfw-social-media-posting-times.md); it finds adjacent
+  adult-platform traffic and platform-mechanics evidence but still no direct posting-time study of
+  NSFW Reddit or Fansly. Evidence on those communities therefore remains mostly Tidewatch's own
+  snapshots and backtests.
 - **What was read.** Both 2026 studies were opened and read in full on 17 December 2026, including
   their method and limitations sections. The older sources are summarised through the existing
   source review; where this note cites them, the entry references the relevant section of that
@@ -71,9 +75,14 @@ small sample or indirect), **Very low** (speculative or unverifiable).
    this, at the cost of noisier estimates in small communities.
 7. **There is still no direct published evidence for NSFW or very small communities.** (High
    confidence in the gap.) KissMyPost explicitly excludes NSFW posts, and both 2026 studies require
-   large volume. Tidewatch's own backtest and removal statistics are the only direct evidence in
-   the NSFW trans creator subreddits it tracks. General-subreddit effect sizes should not be
-   presented as validated there.
+   large volume. The companion external-evidence note
+   ([`nsfw-social-media-posting-times.md`](nsfw-social-media-posting-times.md)) adds adult-platform
+   viewer-traffic patterns, Fansly's own analytics-first documentation and commercial guides that
+   mostly advise evenings in the audience's time zone. None tests posting hours against NSFW
+   Reddit outcomes, and the only NSFW-specific Reddit clock claim (Social Rise: Monday
+   06:00–08:00 US Central) is an undisclosed vendor heuristic. Tidewatch's own backtest and removal
+   statistics remain the only direct evidence in the NSFW trans creator subreddits it tracks.
+   General-subreddit effect sizes should not be presented as validated there.
 
 ## 3. Evidence at a glance
 
@@ -161,7 +170,9 @@ stronger than most vendor content, though it remains an observational vendor stu
   usefulness to the poster. The author notes that a post can be useful without reaching the top
   10%.
 - **NSFW excluded.** The study gives no evidence about NSFW subreddits, including the trans creator
-  communities Tidewatch tracks.
+  communities Tidewatch tracks. External NSFW-specific evidence is reviewed separately in
+  [`nsfw-social-media-posting-times.md`](nsfw-social-media-posting-times.md); it does not close
+  this gap.
 - **Small communities excluded.** Only subreddits with at least 1,000 posts in each period are
   included.
 - **UTC windows and daylight saving.** Clocks in the US and Europe shift twice a year, so the edges
@@ -283,7 +294,7 @@ not reliably best.
 | Early engagement (votes, replies) is concentrated soon after posting | High for votes (experiment); Moderate for replies | Glenski and Weninger (2017) causal vote experiment; Syften's descriptive reply timing in 12 technical subreddits. |
 | The day of the week is a minor factor | Moderate | Two 2026 studies agree it is small; day estimates are noisy and not consistent across outcomes. |
 | Typical effect size is roughly +7% to +10% relative in top-10% chance for good vs average hours | Moderate | One large study (KissMyPost) with a holdout; excludes removed and NSFW posts, so overall chance including removal is lower. |
-| The pattern holds in NSFW, trans creator or small subreddits | Very low / unknown | Neither 2026 study covers them. Only Tidewatch's own snapshots and backtest speak to these communities, and the November 2026 backtest found most trans creator subreddits did not show reliable within-poster performance. |
+| The pattern holds in NSFW, trans creator or small subreddits | Very low / unknown | Neither 2026 study covers them. Only Tidewatch's own snapshots and backtest speak directly to these communities, and the November 2026 backtest found most trans creator subreddits did not show reliable within-poster performance. The companion NSFW note finds only adjacent viewer-traffic, platform-mechanics and practitioner evidence. |
 | Any specific hour is "best" for a given reader's post | Low as a causal claim | Observational hour effects depend on community, audience, format and season. |
 
 **Limitations of this synthesis**
@@ -369,10 +380,12 @@ current code or document it touches.
 2. **How much of the "best hour" is selection by regulars and content?** The within-author
    adjustment already addresses habitual regulars; it cannot address good posters choosing good
    hours for good posts. No study here settles that.
-3. **Do NSFW creator communities behave like general subreddits?** No external evidence. Tidewatch
-   is accumulating snapshots (including 25 NSFW trans creator subreddits added in December 2026),
-   but publishable answers need careful aggregation and privacy review (see the companion note on
-   [trans sex worker online strategies](trans-sex-worker-online-strategies.md)).
+3. **Do NSFW creator communities behave like general subreddits?** No direct external evidence.
+   Tidewatch is accumulating snapshots (including 25 NSFW trans creator subreddits added in
+   December 2026), but publishable answers need careful aggregation and privacy review (see the
+   companion note on [trans sex worker online strategies](trans-sex-worker-online-strategies.md)).
+   Adjacent evidence on NSFW Reddit, Fansly and OnlyFans timing is in
+   [`nsfw-social-media-posting-times.md`](nsfw-social-media-posting-times.md).
 4. **Which outcome should "best" optimise?** Votes, top-tail score, replies, sales or safety are
    different objectives. KissMyPost optimises top-10% score; Syften measures replies; Tidewatch
    optimises mean percentile rank and lets the user see activity. Future versions could let users
@@ -392,7 +405,10 @@ current code or document it touches.
   snapshots or code change.
 - **Version note:** 17 December 2026, initial synthesis. Vendor-run status disclosed for both
   2026 studies. Data files and code links were taken from the study pages; the author did not
-  re-run the vendor analyses or download the full CSV files.
+  re-run the vendor analyses or download the full CSV files. 18 December 2026: cross-links added
+  to the external NSFW/Fansly evidence note
+  ([`nsfw-social-media-posting-times.md`](nsfw-social-media-posting-times.md)); NSFW gap wording
+  updated, no core synthesis figures changed.
 
 ## 10. References
 

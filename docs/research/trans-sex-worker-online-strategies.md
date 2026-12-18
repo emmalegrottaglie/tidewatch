@@ -97,14 +97,17 @@ that harm exists without pinning down how common it is.
    Moderation removes posts and can suspend accounts, restrict accounts or label/quarantine
    communities. Tidewatch should support people in working within these rules, not around them.
 8. **Posting time is a modest factor, and there is no published evidence on best hours for trans
-   sex workers on Reddit.** (Confidence: High for the gap; Moderate that timing is modest
-   generally.) The 2026 studies reviewed in the companion note
+   sex workers on Reddit, Fansly or OnlyFans.** (Confidence: High for the gap; Moderate that timing
+   is modest generally.) The 2026 studies reviewed in the companion note
    [`reddit-posting-times.md`](reddit-posting-times.md) exclude NSFW posts and cover large
-   general/technical communities. Community choice, content and rules matter more than the clock.
-   In Syften's 2026 study of 12 technical subreddits, most replies that arrived within 30 days
-   came within the first 24 hours. Being able to monitor and respond after posting may therefore
-   matter more than hitting a specific hour, though that is a plausible inference, not a tested
-   intervention for trans sex workers.
+   general/technical communities. The external NSFW evidence note
+   ([`nsfw-social-media-posting-times.md`](nsfw-social-media-posting-times.md)) adds
+   adult-platform viewer-traffic patterns, Fansly's analytics-first documentation and
+   practitioner claims, but no direct posting-time study. Community choice, content and rules
+   matter more than the clock. In Syften's 2026 study of 12 technical subreddits, most replies
+   that arrived within 30 days came within the first 24 hours. Being able to monitor and respond
+   after posting may therefore matter more than hitting a specific hour, though that is a
+   plausible inference, not a tested intervention for trans sex workers.
 9. **Trans sex workers' practical strategies centre on control over visibility.** (Confidence:
    Moderate, from surveys, interviews and community guides.) Commonly described strategies are
    choosing channels whose rules fit one's lawful work, separating work and personal identities,
@@ -373,14 +376,25 @@ transactions to get around restrictions.
 
 ### 4.6 Time, cadence and responsiveness
 
-The evidence base for posting time is in [`reddit-posting-times.md`](reddit-posting-times.md) and
+The evidence base for posting time is in [`reddit-posting-times.md`](reddit-posting-times.md),
+[`nsfw-social-media-posting-times.md`](nsfw-social-media-posting-times.md) and
 [`posting-time-sources.md`](posting-time-sources.md). Applied to trans sex workers' online
 posting:
 
-- **There is no direct evidence on the "best time" for trans sex workers to post on Reddit or
-  other platforms.** (High confidence in the gap.) The large 2026 studies exclude NSFW
+- **There is no direct evidence on the "best time" for trans sex workers to post on Reddit,
+  Fansly or OnlyFans.** (High confidence in the gap.) The large 2026 studies exclude NSFW
   communities and focus on general or technical subreddits; the Kolkata study and the
-  Hacking//Hustling survey did not test posting times.
+  Hacking//Hustling survey did not test posting times. External NSFW evidence is adjacent only:
+  Pornhub traffic and a 2016 ISP study show viewer peaks in the late evening and lows overnight
+  (roughly 22:00–midnight and 14:00–16:00 highs; 04:00 low), and qualitative research on global
+  platform sex work describes workers adjusting sleep schedules toward US client demand. Neither
+  measures posting-time ROI for trans sex workers or any individual creator.
+- **Fansly advice should be audience-data-first.** Fansly's own Creator Hub points creators to
+  their private "When Your Audience Watches" and Top FYP Media charts rather than a platform-wide
+  peak hour, and warns that overposting can hurt FYP performance. Third-party Fansly guides give
+  conflicting clock windows with undisclosed methods. Creator threads agree that time zone and
+  audience composition dominate the exact hour, a point that matters when a trans creator's
+  audience is spread across regions.
 - **Overall, timing is a modest factor and differs by community.** KissMyPost's 2026 study found
   that a subreddit's own best four-hour window was associated with about 10.5 top-10% posts per
   100 versus 9.6 at average, and that the busiest hours were usually not the best hours. Syften's
@@ -821,8 +835,10 @@ read on 17 December 2026 unless stated.
 
 - **No direct posting-time or platform-strategy prevalence study specific to trans sex workers
   was found.** Claims about "best times" or "best platforms" for this group are extrapolations
-  from general Reddit timing research (which excludes NSFW) and from small qualitative or
-  community studies.
+  from general Reddit timing research (which excludes NSFW), adjacent adult-platform viewer
+  traffic and platform documentation, and small qualitative or community studies. See
+  [`nsfw-social-media-posting-times.md`](nsfw-social-media-posting-times.md) for the external
+  NSFW/Fansly evidence and its gaps.
 - **Trans moderation studies and sex-work moderation studies rarely overlap.** The strongest
   trans-specific surveys (Haimson et al. 2021; Olson et al. 2025) are not sex-work-specific, and
   the largest sex-worker survey (Hacking//Hustling 2020) is not trans-specific in the analyses
@@ -852,8 +868,11 @@ read on 17 December 2026 unless stated.
   study or major policy report is published.
 - **Re-verify every review:** Reddit Rules page; Hacking//Hustling archive status and links;
   DDF Online Privacy Checklist and EFF SSD links; the USTS page; Tidewatch's methodology numbers
-  and README description of the creator snapshots; resource link status.
-- **Version:** 17 December 2026, initial compilation.
+  and README description of the creator snapshots; resource link status; and the external NSFW
+  and Fansly evidence note, including platform documentation and any new posting-time study.
+- **Version:** 17 December 2026, initial compilation. 18 December 2026: timing section updated
+  to cross-link the external NSFW/Fansly evidence note and duplicate its boundaries; no core
+  safety or moderation findings changed.
 
 ## 10. References
 

@@ -134,9 +134,11 @@ The full explanation is on the site's [How it works](site/method.html) page, and
 statistical methods behind it, the evaluation, and the limitations; the source review it draws on is
 [`docs/research/posting-time-sources.md`](docs/research/posting-time-sources.md). Later research
 notes in [`docs/research/`](docs/research/README.md) add the 2026 Reddit timing studies
-([`reddit-posting-times.md`](docs/research/reddit-posting-times.md)) and a safety-first review of
+([`reddit-posting-times.md`](docs/research/reddit-posting-times.md)), a safety-first review of
 online posting evidence for trans sex worker communities
-([`trans-sex-worker-online-strategies.md`](docs/research/trans-sex-worker-online-strategies.md)).
+([`trans-sex-worker-online-strategies.md`](docs/research/trans-sex-worker-online-strategies.md)) and
+external evidence on NSFW and Fansly posting times plus practitioner claims
+([`nsfw-social-media-posting-times.md`](docs/research/nsfw-social-media-posting-times.md)).
 
 ## Account check
 

@@ -388,8 +388,11 @@ usual. Both sets of hours mostly reflected when popular regulars post.
 - **No community-specific literature.** No published study of posting time in NSFW or very small
   communities was found; the 2026 vendor studies reviewed in
   [`research/reddit-posting-times.md`](research/reddit-posting-times.md) also exclude NSFW posts
-  and cover only large, general or technical subreddits. The backtest is the only evidence for
-  these communities.
+  and cover only large, general or technical subreddits. A separate review of external NSFW and
+  Fansly evidence ([`research/nsfw-social-media-posting-times.md`](research/nsfw-social-media-posting-times.md))
+  found adult-platform viewer-traffic patterns, platform documentation and practitioner claims,
+  but no direct posting-time study of NSFW Reddit, Fansly or OnlyFans. The backtest is the only
+  direct evidence for these communities.
 - **Seasons.** Time-of-day effects can shift with seasons and daylight saving changes in the
   audience's country.
 
