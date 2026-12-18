@@ -222,7 +222,8 @@ The [Planner](site/planner.html) takes up to 25 subreddits and reads each one (s
 browser copies all at once, the archive one subreddit at a time). It then lays out a week of posts:
 each subreddit gets up to the chosen number of posts a week at its strongest hours, at least 24
 hours apart (so 11 pm and midnight count as the same day), and no two subreddits share an hour.
-Each subreddit's #1 hour is always kept when no other subreddit holds it. The other slots are valued
+Each subreddit's #1 hour is always kept when no other subreddit holds it, and Peak hours always come
+before Strong ones (and Strong before Good), whatever the scores add up to. Within that, slots are valued
 by each subreddit's score relative to its own best hour, and the plan aims for the highest total: a greedy start, then passes that re-pick each subreddit's whole set given the hours
 the others hold, and that give an hour to another subreddit when it gains more than the holder loses
 by moving (`buildSchedule` in [`site/js/planner-core.js`](site/js/planner-core.js)).
@@ -231,7 +232,8 @@ Each planned hour is then shown as a 3-hour window: the strongest three hours th
 (`withWindows`). The post's time is the window's start, and its strength (Peak, Strong or Good) is
 that of the window's best hour. The week is laid out like a printed zine: one strip per day prints
 every window in its ink (pink Peak, blue Strong, dotted Good), overlapping windows print over each
-other, and each day says where its windows overlap. Every post links to Reddit's submit page, and its
+other, and each day says where its windows overlap. The next post coming up is marked "Next" and
+gets a pink highlighter swipe. Every post links to Reddit's submit page, and its
 Change button opens a dialog with the subreddit's rules and two ways to edit the plan: move the post
 to another of its subreddit's strong windows (best open times first, then times within a day of
 another post there, with a warning), or swap it with another subreddit's post (best for both
