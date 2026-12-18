@@ -44,8 +44,8 @@ every two hours across four weeks instead of everything, and the results page sa
 Several Reddit best-time tools count the hours a subreddit's top posts went up (Reddit Timer
 describes doing this with the top 500; Postpone doesn't publish its method). In creator subreddits a
 few regulars make much of the posting, often at fixed hours, so that count mostly shows when they
-post, and their results don't carry over to anyone else. On 13 trans creator subreddits the
-top-posts approach did no better for a poster than random hours. Tidewatch instead compares each
+post, and their results don't carry over to anyone else. On 38 trans creator subreddits (December
+2026) the top-posts approach did no better for a poster than random hours. Tidewatch instead compares each
 post with its own poster's usual result, keeps an hour pattern only when it beats a permutation
 test, and otherwise falls back to the hours with the most people online. A version of this text
 written for visitors is on the analyzer's front page and at the top of the How it works page.
@@ -99,21 +99,27 @@ hours of the week are scored against their own author's average over the test pe
 whether the same person does better in those hours than in their other hours. Random hours give the
 noise level.
 
-On 13 trans creator subreddits (November 2026 snapshots, upvotes), posts in the best-time score's
-top hours beat their poster's usual result 52.8% of the time, against 49.2% for random hours
-(t = 2.4 across subreddits). Audience activity alone does as well, because in most of these
-subreddits no hour does reliably better for the same poster and the score follows the audience.
-Counting where the top 10% of posts were created (the method tools like Reddit Timer describe)
-does slightly worse than random for the same poster: it points at the hours popular regulars post
-in. The same comparison on plain ranks, which habitual posters inflate, is also printed. Across all
-43 subreddits, including general ones, the same-poster edge is smaller and within noise.
+On 38 trans creator subreddits (December 2026 snapshots, upvotes, 113 splits), no method gave the
+same poster a measurable edge. Posts in the best-time score's top hours scored 0.500 against their
+poster's usual result, against 0.501 for random hours (t = -0.09 across subreddits), and beat their
+poster's usual 50.1% of the time against 49.5%. Scoring by comments gave 0.504 against 0.501
+(t = 0.84). Audience activity alone and counting where the top 10% of posts were created (the
+method tools like Reddit Timer describe) did no better. On plain ranks, which habitual posters
+inflate, the best-time hours scored 0.521 against 0.500. Across all 66 subreddits, including general
+ones, the same-poster result was also within noise (0.503 against 0.500).
 
-An earlier version of this section reported that posts in the best hours beat 54% of other posts.
-That measure counted regulars' habits as hour effects; section 9 of the
+A first run in November 2026 on 13 of these subreddits had found 52.8% against 49.2% on the "beat
+own usual" measure (t = 2.4). Re-run on December data, the same 13 gave 53.1% against 49.8%
+(t = 1.96) and 0.508 against 0.501 on the same-poster measure (t = 1.32), and adding 25 more
+creator subreddits removed the edge.
+
+Earlier versions of this section reported 54% (plain ranks, which counted regulars' habits as hour
+effects) and then 52.8% (the 13-subreddit November run above); section 9 of the
 [methodology paper](docs/methodology.md) records how the method and the figure were revised.
 
-For users, this means posting when the most people are online gives a modest but real edge. The
-hour matters far more than the day, and what is posted matters more than when.
+For users, this means the score is a modest guide, not a guarantee: in most creator subreddits
+it follows when the community is most active, the hour matters far more than the day, and what is
+posted matters more than when.
 
 ```sh
 node scripts/backtest-best-times.mjs site/data/reddit --metric upvotes --top 18
@@ -126,7 +132,13 @@ The full explanation is on the site's [How it works](site/method.html) page, and
 [`site/js/analysis.js`](site/js/analysis.js). The methodology paper,
 [`docs/methodology.md`](docs/methodology.md), sets out each step with the research and standard
 statistical methods behind it, the evaluation, and the limitations; the source review it draws on is
-[`docs/research/posting-time-sources.md`](docs/research/posting-time-sources.md).
+[`docs/research/posting-time-sources.md`](docs/research/posting-time-sources.md). Later research
+notes in [`docs/research/`](docs/research/README.md) add the 2026 Reddit timing studies
+([`reddit-posting-times.md`](docs/research/reddit-posting-times.md)), a safety-first review of
+online posting evidence for trans sex worker communities
+([`trans-sex-worker-online-strategies.md`](docs/research/trans-sex-worker-online-strategies.md)) and
+external evidence on NSFW and Fansly posting times plus practitioner claims
+([`nsfw-social-media-posting-times.md`](docs/research/nsfw-social-media-posting-times.md)).
 
 ## Account check
 
@@ -291,7 +303,7 @@ site/
   js/tools.js           counters, UTM builder, font styles
 scripts/                data pipeline (Bluesky benchmark, Reddit snapshots) and the backtest
 tests/                  node --test suites and a live smoke test
-docs/                   methodology paper and the source review behind it
+docs/                   methodology paper, research notes and source review
 ```
 
 ## Credits
