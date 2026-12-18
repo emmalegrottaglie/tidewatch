@@ -1,4 +1,5 @@
-/* Tidewatch — tide-table styling. Tokens first, then layout, then components. */
+/* Tidewatch styling. Tokens first, then layout, then components, then the planner's zine week, and
+   last the site-wide zine section that restyles the shared components to match it. */
 
 :root {
   color-scheme: light;
@@ -710,3 +711,239 @@ details.table-view[open] > .table-scroll { animation: fade var(--motion-150) var
 .planned-key i { width: 18px; height: 12px; border-radius: 2px; background: var(--s3); box-shadow: inset 0 0 0 1px var(--card), inset 0 0 0 3px var(--ink); }
 .now-key { display: inline-flex; align-items: center; gap: 6px; }
 .now-key i { width: 18px; height: 12px; border-radius: 2px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--card), 0 0 0 2px var(--accent-strong); }
+
+/* ---------- the whole site, printed like the planner's community zine ----------
+   This section comes last in the file on purpose: it restyles the shared parts defined above
+   (panels, buttons, option sets, form fields, notes, tables) in the planner's zine system, so its
+   rules win over the earlier, plainer ones.
+
+   Design rules (the same system as the planner's week):
+   - Three inks. Navy (var(--ink)) carries all text and structure. Flag pink and flag blue only
+     carry meaning (on the planner: Peak and Strong windows; here: the data in the heatmap and
+     charts, which keep their own colours). A dot screen is for weaker things.
+   - Printed structure, not cards. Three rule weights: 7px opens a results sheet (as under the
+     planner's masthead), 4px (--z-heavy) separates sections, 1px thin rules (--z-rule) separate
+     rows. 2px navy is kept for the frames of things you press or type in, and table heads.
+     No background card, border and radius around a section.
+   - Reversed navy only for exceptions and "you are here" marks: Today, the current page in the
+     nav, the selected option of a set, and notices/errors.
+   - One button system: the planner's .zbtn (solid navy, outlined, quiet underlined). The site's
+     .btn, .btn-primary and .btn-quiet are restyled to match without renaming any class.
+   - Section headings are uppercase Big Shoulders 800; body text stays IBM Plex Sans.
+   - Each page's main heading is printed with a pink plate slightly off register, smaller than
+     the planner's "YOUR WEEK" masthead, which stays the loudest thing on the site. The pink copy
+     is a text-shadow, so there is no duplicate text for screen readers and forced-colours mode
+     drops it.
+   - Links are navy with an underline; the underline carries the affordance, not a colour. */
+
+:root {
+  --z-rule: rgb(30 40 63 / 0.22);
+  --z-dot: rgb(30 40 63 / 0.55);
+  --z-hover: var(--blue-wash);
+  --z-heavy: 4px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) { --z-rule: rgb(239 237 244 / 0.2); --z-dot: rgb(239 237 244 / 0.6); }
+}
+:root[data-theme="dark"] { --z-rule: rgb(239 237 244 / 0.2); --z-dot: rgb(239 237 244 / 0.6); }
+
+/* ---------- type and links ---------- */
+h2, .panel-head h3, .empty-state h3, .prose h3 { text-transform: uppercase; }
+/* A community or account name inside a heading keeps the case it is written in (r/transbbws, not R/TRANSBBWS). */
+.as-written { text-transform: none; }
+a { color: var(--ink); text-decoration-thickness: 1.5px; text-underline-offset: 0.22em;
+  text-decoration-color: color-mix(in srgb, currentColor 50%, transparent); }
+a:hover { text-decoration-color: currentColor; }
+.link-button { color: var(--ink); text-decoration-thickness: 1.5px; text-underline-offset: 0.22em; }
+
+/* The one misprint per page: the main heading's pink plate, off register. */
+.hero h1, .prose h1 {
+  text-transform: uppercase; max-width: 16ch; font-size: clamp(2.9rem, 6.6vw, 5.25rem); line-height: 0.9;
+  text-shadow: -4px 3px 0 var(--flag-pink);
+}
+
+/* ---------- header and footer ---------- */
+/* The flag stripe stays; a heavy navy rule closes the masthead like the planner's sheet. */
+.site-header { border-bottom: var(--z-heavy) solid var(--ink); }
+.site-header .wrap { min-height: 64px; }
+.site-nav { gap: 2px; }
+.site-nav a, .theme-toggle { display: inline-flex; align-items: center; min-height: 40px; padding: 0 10px; border-radius: 4px; color: var(--ink); }
+.site-nav a:hover, .theme-toggle:hover { background: var(--z-hover); }
+/* You are here: reversed navy, the same mark as the planner's selected tab. */
+.site-nav a[aria-current="page"], .site-nav a[aria-current="page"]:hover { background: var(--ink); color: var(--paper); box-shadow: none; border-radius: 4px; font-weight: 600; }
+.site-footer { color: var(--ink-2); }
+.site-footer::before { margin-bottom: 24px; }
+
+/* ---------- buttons: the planner's .zbtn ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px;
+  border-radius: 10px; border: 2px solid var(--ink); background: transparent; color: var(--ink); font: 600 0.92rem/1.15 var(--font-body); text-decoration: none; }
+.btn:hover { background: var(--z-hover); }
+.btn-primary { background: var(--ink); color: var(--paper); font-size: 1rem; padding: 0 22px; }
+.btn-primary:hover { background: var(--ink-2); border-color: var(--ink-2); }
+.btn-quiet { min-height: 44px; padding: 0 16px; border-color: var(--ink); font-weight: 600; }
+.btn-quiet:hover { border-color: var(--ink); }
+.btn[disabled] { opacity: 0.45; cursor: default; }
+.btn[disabled]:hover { background: transparent; }
+#go { min-height: 52px; }
+
+/* ---------- sets of options: printed tabs ----------
+   One navy frame, options separated by navy rules, the chosen one reversed. When the options
+   wrap, the rules become a grid: each option draws its left and top rule, and the frame clips
+   the ones that fall on its edge. */
+.platforms, .segmented { display: flex; flex-wrap: wrap; padding: 0; gap: 0; border: 2px solid var(--ink); border-radius: 10px; overflow: hidden; background: none; width: fit-content; max-width: 100%; }
+.platforms label, .segmented button { flex: 1 1 auto; box-shadow: -2px 0 0 var(--ink), 0 -2px 0 var(--ink); }
+.platforms span { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px; border-radius: 0; color: var(--ink); font-weight: 600; }
+.platforms input:checked + span { background: var(--ink); color: var(--paper); box-shadow: none; }
+.platforms input:focus-visible + span { outline: 3px solid currentColor; outline-offset: -7px; }
+.platforms label:hover input:not(:checked) + span { background: var(--z-hover); }
+.segmented button { min-height: 40px; padding: 0 12px; border-radius: 0; color: var(--ink); font: 600 0.88rem/1.15 var(--font-body); }
+.segmented button:hover { background: var(--z-hover); }
+.segmented button[aria-pressed="true"] { background: var(--ink); color: var(--paper); box-shadow: -2px 0 0 var(--ink), 0 -2px 0 var(--ink); }
+.segmented button:focus-visible { outline: 3px solid currentColor; outline-offset: -7px; }
+
+/* ---------- form fields ---------- */
+.query-field { border: 2px solid var(--ink); border-radius: 10px; }
+select, .input { min-height: 44px; border: 2px solid var(--ink); border-radius: 6px; font-weight: 500; background: var(--paper); }
+.examples { color: var(--ink-2); }
+.examples button { color: var(--ink); text-decoration-thickness: 1.5px; text-decoration-color: var(--z-rule); padding-block: 9px; margin-block: -9px; }
+.dropzone { border: 2px dashed var(--ink); border-radius: 10px; background: none; }
+.dropzone.dragging { background: var(--z-hover); }
+
+/* Loading: a plain navy bar on a hairline, no gradient. */
+.progress-track { height: 6px; border-radius: 0; background: var(--z-rule); }
+.progress-bar { background: var(--ink); }
+
+/* Errors and notices are exceptions: the reversed band from the planner. */
+.notice { border: 0; border-radius: 12px; background: var(--ink); color: var(--paper); padding: 14px 18px; }
+.notice a, .notice .link-button { color: var(--paper); }
+
+/* ---------- landing (before results) ---------- */
+.empty-state { gap: 28px 40px; }
+.empty-state > div { border-top: var(--z-heavy) solid var(--ink); padding-top: 14px; }
+.empty-state h3 { font-size: 1.45rem; font-weight: 800; }
+.different { border-top: var(--z-heavy) solid var(--ink); padding-top: 26px; }
+
+/* ---------- results: one printed sheet ---------- */
+/* The results open under the planner's heaviest rule, as its masthead does. */
+.profile { border-top: 7px solid var(--ink); padding: 24px 0 22px; }
+.profile h2 { font-size: clamp(2.2rem, 4.4vw, 3.1rem); text-transform: none; }
+.profile h2 a { text-decoration: none; }
+.profile .handle, .profile .desc { color: var(--ink-2); }
+/* Stat blocks: big display numerals over a small plain label. */
+.facts { gap: 10px 36px; margin-top: 18px; }
+.facts dd { font: 800 2rem/1 var(--font-display); }
+.facts dt { color: var(--ink-2); font-size: 0.85rem; margin-top: 4px; }
+
+.controls { border-block: 1px solid var(--z-rule); padding: 14px 0; }
+.controls label { color: var(--ink-2); font-weight: 500; }
+
+.verdict { padding: 34px 0 30px; }
+.verdict .verdict-time small { color: var(--ink); font-weight: 600; }
+.verdict > p:not(.verdict-time) { color: var(--ink); max-width: 62ch; }
+/* Fine print: rows under thin rules instead of coloured bars. */
+.notes { gap: 0; max-width: 72ch; margin-top: 6px; border-top: 1px solid var(--z-rule); }
+.notes p { max-width: none; border-left: 0; padding: 9px 0; border-bottom: 1px solid var(--z-rule); color: var(--ink-2); font-size: 0.92rem; }
+
+/* Panels lose the card: a heavy rule on top, the page shows through. */
+.panel { background: none; border: 0; border-radius: 0; border-top: var(--z-heavy) solid var(--ink); padding: 16px 0 6px; }
+.panel-head { margin-bottom: 14px; }
+.panel-head h3 { font-size: 1.75rem; font-weight: 800; line-height: 1; }
+.panel-head p { color: var(--ink-2); }
+/* Inside a panel the panel's own rule is the top rule. */
+.panel .notes { border-top: 0; margin-top: 0; }
+.panel-foot { border-top: 1px solid var(--z-rule); padding-top: 10px; color: var(--ink-2); }
+.grid-2 { gap: 36px 56px; margin-top: 36px; }
+.stack { gap: 36px; }
+.results > .panel { margin-top: 0; }
+details.table-view summary { color: var(--ink); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 0.22em; text-decoration-color: var(--z-rule); display: inline-flex; align-items: center; min-height: 40px; }
+details.table-view summary:hover { text-decoration-color: currentColor; }
+
+/* Today, wherever it is marked: the planner's reversed navy stamp. The heatmap and charts keep
+   their data colours; only their "today" label changes. */
+.today-tag, .heatmap .hm-row.today { background: var(--ink); color: var(--paper); border-radius: 3px; font: 800 0.95rem/1 var(--font-display); text-transform: uppercase; padding: 4px 6px 3px; }
+.today-tag { transform: rotate(-2deg); }
+.chart .label-pill { fill: var(--ink); rx: 3px; }
+.chart .axis text.highlight { fill: var(--paper); }
+
+/* Ranked lists: rows under thin rules; the numbers and times in display type. */
+.ranked li { border-top: 1px solid var(--z-rule); }
+.ranked .when { font-weight: 700; }
+.ranked .sub { color: var(--ink-2); }
+.ranked .score { font: 800 1.6rem/1 var(--font-display); }
+.ranked .badge { border-color: var(--ink); color: var(--ink); font-size: 0.8rem; }
+.meter { border-radius: 0; background: var(--z-rule); height: 5px; }
+.meter i { border-radius: 0; }
+
+table.data th button { display: inline-flex; align-items: center; min-height: 40px; margin-block: -8px; }
+table.data th { color: var(--ink); font-weight: 700; border-bottom: 2px solid var(--ink); }
+table.data td, table.data tbody th { border-bottom: 1px solid var(--z-rule); }
+table.data tbody th { vertical-align: top; color: var(--ink); font-size: inherit; font-weight: 600; padding: 8px; }
+.share-cell i { border-radius: 0; }
+
+/* Phrases: set as running text, not pills. */
+.phrases { gap: 6px 20px; }
+.phrases li { border: 0; border-radius: 0; padding: 2px 0; font-weight: 600; }
+.phrases li span { color: var(--ink-2); font-weight: 400; }
+
+.posts li { border-top: 1px solid var(--z-rule); }
+.posts a { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 0.22em; text-decoration-color: var(--z-rule); }
+.posts a:hover { text-decoration-color: currentColor; }
+.posts .meta, .posts .num small { color: var(--ink-2); }
+.posts .num { font: 800 1.45rem/1 var(--font-display); }
+
+.tag { border-radius: 3px; }
+.tip { border-radius: 4px; }
+
+/* ---------- text pages: a zine's text page ----------
+   Comfortable measure (about 70 characters), section heads under heavy rules. On wide screens
+   the heads hang in a left column beside the text. */
+.prose { --measure: 34rem; max-width: var(--measure); padding: 44px 0 72px; font-size: 1.0625rem; }
+.prose h1 { margin-bottom: 26px; }
+.prose h1 + p { font-size: 1.2rem; line-height: 1.5; color: var(--ink); }
+.prose p, .prose li { color: var(--ink); }
+.prose h2 { margin: 44px 0 14px; padding-top: 14px; border-top: var(--z-heavy) solid var(--ink); font-size: clamp(1.9rem, 3.4vw, 2.4rem); line-height: 0.95; }
+.prose h3 { margin: 30px 0 8px; font-size: 1.4rem; font-weight: 800; }
+.prose ul, .prose ol { padding-left: 1.4em; margin: 12px 0; }
+.prose li + li { margin-top: 10px; }
+.prose ol > li::marker { font: 800 1.15em var(--font-display); }
+.prose code { background: none; border: 0; border-radius: 0; padding: 0; font-size: 0.9em; }
+.prose table { margin: 16px 0; }
+.prose p + p { margin-top: 14px; }
+.prose * + p { margin-top: 14px; }
+
+@media (min-width: 1000px) {
+  /* Heads float into a left margin so the text column never waits for a long head. */
+  .prose { --head: 15rem; --gap: 48px; max-width: calc(var(--head) + var(--gap) + var(--measure)); padding-left: calc(var(--head) + var(--gap)); }
+  .prose > h1 { margin-left: calc(-1 * (var(--head) + var(--gap))); }
+  .prose > h2 { float: left; clear: both; position: relative; width: var(--head); margin: 46px 0 0 calc(-1 * (var(--head) + var(--gap))); padding-top: 18px; border-top: 0; }
+  /* The head sits in its column; its rule runs across both. */
+  .prose > h2::before { content: ""; position: absolute; top: 0; left: 0; width: calc(var(--head) + var(--gap) + var(--measure)); border-top: var(--z-heavy) solid var(--ink); }
+  .prose > h2 + * { margin-top: 64px; }
+  .prose > h2 + table { margin-top: 56px; }
+}
+
+/* ---------- phones ---------- */
+@media (max-width: 640px) {
+  .hero h1, .prose h1 { font-size: clamp(2.6rem, 12vw, 3.2rem); text-shadow: -3px 2px 0 var(--flag-pink); }
+  .site-header .wrap { gap: 6px 16px; padding-bottom: 8px; }
+  .platforms, .segmented { width: 100%; }
+  .platforms span { padding: 0 10px; }
+  .panel { padding: 14px 0 4px; }
+  .panel-head h3 { font-size: 1.55rem; }
+  .facts { gap: 12px 26px; }
+  .facts dd { font-size: 1.75rem; }
+  /* One button per row, so the longer download labels stay on one line. */
+  .controls .actions { display: grid; grid-template-columns: 1fr; width: 100%; }
+  .controls label, .controls select { width: 100%; }
+  .notice { padding: 14px; }
+  .prose { font-size: 1rem; }
+  .prose h1 + p { font-size: 1.1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn { transition: none; }
+}
+@media (forced-colors: active) {
+  .site-nav a[aria-current="page"], .today-tag, .heatmap .hm-row.today { border: 1px solid CanvasText; }
+  .platforms input:checked + span, .segmented button[aria-pressed="true"] { outline: 2px solid CanvasText; outline-offset: -4px; }
+}

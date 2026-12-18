@@ -250,7 +250,7 @@ Below the plan, a weekly heatmap shows each subreddit's best-time score with its
 and the planned hours ringed. Under the heatmap, a best-times table gives each subreddit's top
 three hours as numbered chips in the heatmap's colors, a tag for what the times are based on (a
 strong or some pattern among the same posters, or the busiest hours), and its removal rate, tinted
-at 5% and 20%. On phones the table becomes one card per subreddit. The scheduling and file formats
+at 5% and 20%. On phones the table becomes one block per subreddit. The scheduling and file formats
 are in [`site/js/planner-core.js`](site/js/planner-core.js), with tests.
 
 ## Other tools
@@ -291,7 +291,7 @@ them.
 ```
 site/
   index.html, planner.html, account.html, tools.html, method.html, feedback.html
-  css/main.css          design tokens, layout, motion
+  css/main.css          design tokens, layout, motion, and the zine look shared by every page
   js/analysis.js        scoring (pure, tested)
   js/sources.js         one adapter per platform
   js/importer.js        CSV/JSON/X archive/Reddit listing import
