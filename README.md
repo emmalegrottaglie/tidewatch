@@ -191,6 +191,14 @@ in one run. A run has two steps:
    different posters, and rules that welcome creators' own posts. Repost and aggregator subreddits
    were left out.
 
+   Snapshots never hold usernames. Before a snapshot is written, each poster's name is replaced by a
+   stand-in numbered within that one file (`p1`, `p2`, ...; `pseudonymizeAuthors`), which is all the
+   analysis needs to compare a post with the same poster's other posts and gives identical scores.
+   AutoModerator and `[deleted]` are kept. Each run also rewrites any older snapshot that still holds
+   real names (`scrubSnapshots`), and the data branch is replaced whole on each run, so no names
+   stay on it. Posts keep their Reddit link, which the analysis uses to show top posts, so the
+   archive and Reddit itself still show who posted each one.
+
    The analyzer and the planner load a snapshot when one exists and is under three days old, and
    offer to read the subreddit live instead. Subreddits without a snapshot are read live once and
    kept in the browser (IndexedDB). Copies under 12 hours old open instantly. Copies up to 7 days
@@ -252,6 +260,15 @@ three hours as numbered chips in the heatmap's colors, a tag for what the times 
 strong or some pattern among the same posters, or the busiest hours), and its removal rate, tinted
 at 5% and 20%. On phones the table becomes one block per subreddit. The scheduling and file formats
 are in [`site/js/planner-core.js`](site/js/planner-core.js), with tests.
+
+An optional Reddit username field fits the plan to the poster. The planner reads that account's
+public posts from the last 90 days (the same read as the Account page) and ranks each post in a
+planned subreddit against that subreddit's loaded posts (`benchmarkFrom` and `summarizeAccount`).
+Where the account's posts beat at least 60% of the subreddit's posts on average, over three or more
+posts, the subreddit gets one more post a week (up to 7); where they beat under 40%, one fewer (down
+to 1); otherwise the chosen number (`postsPerWeekFor`). The plan's summary names the subreddits that
+changed, and the best-times table adds a "Your posts" column with each share and change. The
+username is not added to the page link, so a copied plan doesn't name the account.
 
 ## Other tools
 

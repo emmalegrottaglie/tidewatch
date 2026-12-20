@@ -114,3 +114,32 @@ test('removalOf sorts the archive\'s removal categories into Reddit and moderato
   assert.equal(removalOf('deleted'), null);
   assert.equal(removalOf(null), null);
 });
+
+test('pseudonymizeAuthors hides usernames and keeps each poster together', async () => {
+  const { pseudonymizeAuthors, hasRealAuthors } = await import('../scripts/reddit-snapshots.mjs');
+  const posts = [
+    { id: 'a', author: 'alice' }, { id: 'b', author: 'bob' }, { id: 'c', author: 'alice' },
+    { id: 'd', author: 'AutoModerator' }, { id: 'e', author: '[deleted]' }, { id: 'f' },
+  ];
+  const out = pseudonymizeAuthors(posts);
+  assert.deepEqual(out.map((p) => p.author), ['p1', 'p2', 'p1', 'AutoModerator', '[deleted]', undefined]);
+  assert.equal(posts[0].author, 'alice', 'the input is left alone');
+  assert.ok(hasRealAuthors(posts));
+  assert.ok(!hasRealAuthors(out));
+});
+
+test('analysis gives the same scores with stand-in names as with real ones', async () => {
+  const { pseudonymizeAuthors } = await import('../scripts/reddit-snapshots.mjs');
+  // 300 posts by 30 posters over four weeks, with a few posters who favour certain hours.
+  let seed = 7;
+  const rand = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+  const posts = Array.from({ length: 300 }, (_, i) => {
+    const who = Math.floor(rand() * 30);
+    const at = SUNDAY + Math.floor(rand() * 28) * DAY + ((who % 24) + Math.floor(rand() * 3)) * HOUR;
+    return { id: String(i), createdAt: at, metrics: { upvotes: Math.floor(rand() * 100) + who, comments: 0 }, author: `user${who}`, excludeFromPerformance: false };
+  });
+  const opts = { timeZone: 'UTC', now: SUNDAY + 30 * DAY, minAgeHours: 24 };
+  const real = analyze({ posts }, opts), hidden = analyze({ posts: pseudonymizeAuthors(posts) }, opts);
+  assert.deepEqual(hidden.rankingScores, real.rankingScores);
+  assert.equal(hidden.basis, real.basis);
+});

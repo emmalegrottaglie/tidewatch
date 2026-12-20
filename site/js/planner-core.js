@@ -20,11 +20,34 @@ export function strengthOf(relative) {
 /** Hours between two slots of the weekly grid, going the short way round the week. */
 const gap = (a, b) => { const d = Math.abs(a - b) % 168; return Math.min(d, 168 - d); };
 
+/** Fewest of the poster's own ranked posts in a subreddit before their results there change the plan. */
+export const FIT_MIN_POSTS = 3;
+/** Share of a subreddit's posts the poster's posts beat, on average, at or above which they get one more post there. */
+export const FIT_GOOD = 0.6;
+/** Below this they get one fewer (never fewer than one). */
+export const FIT_POOR = 0.4;
+
+/**
+ * Posts a week for one subreddit, given the poster's own results there:
+ * fit = { beat, ranked } from the account check (beat = the mean share of the subreddit's other
+ * posts that their posts beat; ranked = how many of their posts could be compared), or null.
+ * Where they usually do well (beat at least FIT_GOOD over FIT_MIN_POSTS posts or more) the
+ * subreddit gets one more post a week, up to 7; where they usually do poorly (under FIT_POOR) one
+ * fewer, down to 1; otherwise the chosen number. Returns { perWeek, change: 1 | 0 | -1 }.
+ */
+export function postsPerWeekFor(perWeek, fit) {
+  if (!fit || !(fit.ranked >= FIT_MIN_POSTS) || !Number.isFinite(fit.beat)) return { perWeek, change: 0 };
+  if (fit.beat >= FIT_GOOD && perWeek < 7) return { perWeek: perWeek + 1, change: 1 };
+  if (fit.beat < FIT_POOR && perWeek > 1) return { perWeek: perWeek - 1, change: -1 };
+  return { perWeek, change: 0 };
+}
+
 /**
  * Pick posting slots for every subreddit.
- * subs: [{ name, scores }], scores being 168 numbers (slot = day * 24 + hour) or nulls.
+ * subs: [{ name, scores, perWeek? }], scores being 168 numbers (slot = day * 24 + hour) or nulls.
  *
- * Each subreddit gets up to `perWeek` slots, at least `minGapHours` apart (24 by default, the
+ * Each subreddit gets up to `perWeek` slots (its own `perWeek` when it has one, as set from the
+ * poster's own results by postsPerWeekFor), at least `minGapHours` apart (24 by default, the
  * usual "one post a day" rule, counted in hours so 11 pm and midnight don't count as different
  * days), and no two subreddits share an hour. A slot's value is its score relative to that
  * subreddit's own best hour (0 to 100), so busy and quiet subreddits compete fairly, plus a large
@@ -48,10 +71,10 @@ export function buildSchedule(subs, { perWeek = 3, minGapHours = 24 } = {}) {
     const max = Math.max(...sub.scores.filter((v) => Number.isFinite(v)));
     if (!(max > 0)) continue;
     const rel = sub.scores.map((v) => (Number.isFinite(v) ? (v / max) * 100 : null));
-    groups.push({ name: sub.name, rel, top: rel.indexOf(100), slots: [] });
+    const cap = Math.max(1, Math.min(sub.perWeek ?? perWeek, Math.floor(168 / minGapHours)));
+    groups.push({ name: sub.name, rel, top: rel.indexOf(100), slots: [], k: cap });
   }
   if (!groups.length) return [];
-  const k = Math.max(1, Math.min(perWeek, Math.floor(168 / minGapHours)));
   const owner = new Map(); // slot -> group index
   // A slot's value, in strict order of priority (each bonus outweighs everything below it):
   // 1. more posts (PER_POST, added in bestSet and total);
@@ -75,13 +98,13 @@ export function buildSchedule(subs, { perWeek = 3, minGapHours = 24 } = {}) {
   candidates.sort((a, b) => b.v - a.v || a.slot - b.slot || a.gi - b.gi);
   for (const c of candidates) {
     const g = groups[c.gi];
-    if (g.slots.length < k && !owner.has(c.slot) && fits(g, c.slot)) place(c.gi, c.slot);
+    if (g.slots.length < g.k && !owner.has(c.slot) && fits(g, c.slot)) place(c.gi, c.slot);
   }
 
-  // The best set of up to k slots for one subreddit, at least minGapHours apart round the week,
+  // The best set of up to g.k slots for one subreddit, at least minGapHours apart round the week,
   // among slots no other subreddit holds. More posts always beat fewer; then the highest total.
   const bestSet = (gi) => {
-    const g = groups[gi];
+    const g = groups[gi], k = g.k;
     const ok = (slot) => g.rel[slot] !== null && (!owner.has(slot) || owner.get(slot) === gi);
     const worth = (slot) => PER_POST + value(g, slot); // more posts first, then the most value
     let best = { value: 0, slots: [] };

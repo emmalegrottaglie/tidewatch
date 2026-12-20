@@ -55,8 +55,12 @@
             </select>
           </label>
           <label>Time zone <select id="plan-tz" class="input"></select></label>
+          <label>Your Reddit username (optional)
+            <input id="plan-user" class="input" type="text" placeholder="u/yourname" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="plan-user-hint">
+          </label>
           <button class="btn btn-primary" type="submit" id="plan-go">Build my plan</button>
         </div>
+        <p class="planner-hint" id="plan-user-hint">With your username, Tidewatch reads your public posts from the last 90 days and gives one more post a week to subreddits where yours usually beat most others, and one fewer where they usually don’t. Your username isn’t added to the plan’s link.</p>
         <p class="field-error" id="plan-error" hidden></p>
       </form>
     </section>

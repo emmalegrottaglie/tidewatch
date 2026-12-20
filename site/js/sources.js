@@ -477,6 +477,16 @@ export async function readRedditAccount(username, { signal, onProgress, days = 9
 }
 
 /**
+ * Upvote scores of the settled posts in a subreddit read that is already loaded (a snapshot or a
+ * fresh read), sorted ascending, for ranking an account's posts against; removed posts nobody saw
+ * are left out, as in the main scores.
+ */
+export function benchmarkFrom(data, now = Date.now()) {
+  const settled = now - REDDIT_SETTLED_HOURS * 3600_000;
+  return data.posts.filter((p) => !p.excludeFromPerformance && p.createdAt <= settled).map((p) => p.metrics.upvotes).sort((a, b) => a - b);
+}
+
+/**
  * Upvote scores of a subreddit's settled posts, sorted, to rank an account's posts against: the
  * daily snapshot or this browser's saved read when there is one, otherwise two pages (200 posts) from
  * before the last two days. Removed posts nobody saw are left out, as in the main scores. Returns
@@ -484,10 +494,8 @@ export async function readRedditAccount(username, { signal, onProgress, days = 9
  */
 export async function subredditBenchmark(name, { signal } = {}) {
   const cached = await SOURCES.reddit.cached(name, { signal });
+  if (cached?.posts?.length >= 50) return benchmarkFrom(cached);
   const settled = Date.now() - REDDIT_SETTLED_HOURS * 3600_000;
-  if (cached?.posts?.length >= 50) {
-    return cached.posts.filter((p) => !p.excludeFromPerformance && p.createdAt <= settled).map((p) => p.metrics.upvotes).sort((a, b) => a - b);
-  }
   const scores = [];
   let before = Math.floor(settled / 1000);
   for (let page = 0; page < 2; page++) {

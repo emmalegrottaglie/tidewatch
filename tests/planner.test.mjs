@@ -220,3 +220,23 @@ test('a Peak hour beats two higher-scoring Strong hours it would crowd out', () 
   assert.ok(plan.some((e) => e.slot === 3 * 24 + 8), 'the Peak hour is planned');
   assert.ok(plan.some((e) => e.slot === 1 * 24 + 20), 'the #1 hour is kept');
 });
+
+test('postsPerWeekFor adds a post where the poster does well and drops one where they do poorly', async () => {
+  const { postsPerWeekFor } = await import('../site/js/planner-core.js');
+  assert.deepEqual(postsPerWeekFor(3, null), { perWeek: 3, change: 0 });
+  assert.deepEqual(postsPerWeekFor(3, { beat: 0.7, ranked: 5 }), { perWeek: 4, change: 1 });
+  assert.deepEqual(postsPerWeekFor(3, { beat: 0.3, ranked: 5 }), { perWeek: 2, change: -1 });
+  assert.deepEqual(postsPerWeekFor(3, { beat: 0.5, ranked: 5 }), { perWeek: 3, change: 0 });
+  assert.deepEqual(postsPerWeekFor(3, { beat: 0.9, ranked: 2 }), { perWeek: 3, change: 0 }, 'too few posts to go on');
+  assert.deepEqual(postsPerWeekFor(7, { beat: 0.9, ranked: 9 }), { perWeek: 7, change: 0 }, 'never past daily');
+  assert.deepEqual(postsPerWeekFor(1, { beat: 0.1, ranked: 9 }), { perWeek: 1, change: 0 }, 'never below one');
+});
+
+test('buildSchedule gives a subreddit its own number of posts when it has one', () => {
+  const scores = () => flat().map((_, i) => 40 + ((i * 37) % 60));
+  const plan = buildSchedule([{ name: 'a', scores: scores(), perWeek: 4 }, { name: 'b', scores: scores(), perWeek: 1 }, { name: 'c', scores: scores() }], { perWeek: 2 });
+  const count = (n) => plan.filter((e) => e.name === n).length;
+  assert.equal(count('a'), 4);
+  assert.equal(count('b'), 1);
+  assert.equal(count('c'), 2);
+});
