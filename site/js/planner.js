@@ -1,12 +1,16 @@
 // Posting planner page: reads several subreddits, lays out a week of posts in their best 3-hour
-// windows (printed zine style), and lets people move or swap posts in a Change dialog.
-import { SOURCES, scheduleBackgroundRefresh, savedReadCount, forgetSavedReads } from './sources.js';
+// windows (printed zine style), and lets people move or swap posts in a Change dialog. With a Reddit
+// username it also reads that account's posts and gives one more post a week to subreddits where
+// they usually do well and one fewer where they usually do poorly (postsPerWeekFor). The username
+// is kept out of the page link, so a copied plan doesn't name the account.
+import { SOURCES, scheduleBackgroundRefresh, savedReadCount, forgetSavedReads, readRedditAccount, benchmarkFrom, SourceError } from './sources.js';
+import { summarizeAccount } from './account-core.js';
 import { analyze, DAYS, hourLabel, dayHour } from './analysis.js';
 import { renderHeatmap, legend } from './charts.js';
 import {
   buildSchedule, scheduleToCSV, scheduleToICS, parseSubreddits, redditLinks, MONDAY_FIRST, WINDOW_HOURS,
   withWindows, windowStrength, windowGap, topWindows, applyEdits, editsOf, encodeEdits, decodeEdits,
-  moveOptions, swapOptions, movePost, nearbyPost, dayOverlap,
+  moveOptions, swapOptions, movePost, nearbyPost, dayOverlap, postsPerWeekFor, FIT_MIN_POSTS,
 } from './planner-core.js';
 import { h, timeZones, download, localZone, hour12, setupForgetButton, setupFeedbackLink, feedbackHref } from './ui.js';
 import { initTheme } from './theme.js';
@@ -40,6 +44,10 @@ const state = {
   // (edits=...), so a copied link, a reload or a bookmark keeps them; nothing else stores them.
   edits: [],
   droppedEdits: 0, // edits from the link that no longer matched the plan
+  // The poster's own Reddit account, when a username is given: null, { loading: name },
+  // { username, posts } or { error }. Never put in the page link.
+  account: null,
+  accountController: null,
 };
 
 /* ---------- form ---------- */
@@ -48,6 +56,7 @@ const subsInput = $('plan-subs');
 const perSelect = $('plan-per');
 const metricSelect = $('plan-metric');
 const tzSelect = $('plan-tz');
+const userInput = $('plan-user');
 for (const z of timeZones()) tzSelect.append(h('option', { value: z }, z === localZone ? `${z} (yours)` : z));
 
 function syncURL() {
@@ -77,6 +86,7 @@ form.addEventListener('submit', (e) => {
   state.subs = subs;
   clearEdits();
   syncURL();
+  readAccount(userInput.value);
   readAll();
 });
 // Changing an option after the reads only redraws the plan; nothing is read again. Hand edits
@@ -85,6 +95,45 @@ for (const el of [perSelect, metricSelect, tzSelect]) {
   el.addEventListener('change', () => { readForm(); clearEdits(); syncURL(); if (state.reads.size) render(); });
 }
 function clearEdits() { state.edits = []; state.droppedEdits = 0; }
+
+/* ---------- the poster's own account (optional) ---------- */
+async function readAccount(raw) {
+  const name = raw.trim().replace(/^\/?u\//i, '');
+  const error = $('plan-error');
+  if (!name) { state.accountController?.abort(); state.account = null; return; }
+  if (!/^[A-Za-z0-9_-]{3,20}$/.test(name)) {
+    error.textContent = 'Reddit usernames are 3-20 letters, numbers, dashes or underscores. The plan is built without one.';
+    error.hidden = false;
+    state.account = null;
+    return;
+  }
+  // Already read this visit: reuse it.
+  if (state.account?.username?.toLowerCase() === name.toLowerCase()) return;
+  state.accountController?.abort();
+  const controller = new AbortController();
+  state.accountController = controller;
+  state.account = { loading: name };
+  try {
+    const { username, posts } = await readRedditAccount(name, { signal: controller.signal });
+    state.account = { username, posts };
+  } catch (err) {
+    if (err.name === 'AbortError') return;
+    state.account = { error: err instanceof SourceError ? err.message : `Couldn't read u/${name}'s posts from the archive just now, so the plan uses the same number of posts everywhere.` };
+  }
+  if (state.reads.size) render();
+}
+
+/**
+ * The poster's results in each analyzed subreddit (lower-case name -> { beat, ranked, posts }),
+ * each post ranked against that subreddit's loaded read. Empty without an account.
+ */
+function accountFits(analyzed) {
+  if (!state.account?.posts) return new Map();
+  const benchmarks = new Map(analyzed.map(({ name, data }) => [name.toLowerCase(), benchmarkFrom(data)]));
+  const wanted = state.account.posts.filter((p) => benchmarks.has(p.subreddit.toLowerCase()));
+  const { subreddits } = summarizeAccount(wanted, benchmarks);
+  return new Map(subreddits.map((s) => [s.name.toLowerCase(), s]));
+}
 
 /* ---------- reading ---------- */
 const progressHost = $('plan-progress');
@@ -228,6 +277,11 @@ function render() {
   host.hidden = false;
 
   const scoresByName = new Map(analyzed.map((a) => [a.name, a.scores]));
+  const fits = accountFits(analyzed);
+  for (const a of analyzed) {
+    a.fit = fits.get(a.name.toLowerCase()) || null;
+    Object.assign(a, postsPerWeekFor(state.perWeek, a.fit));
+  }
   const suggested = withWindows(buildSchedule(analyzed, { perWeek: state.perWeek }), scoresByName);
   // Edits for subreddits still being read wait; the rest are applied, and ones that no longer
   // match the plan (the data changed since the link was made) are dropped and mentioned.
@@ -274,7 +328,8 @@ function render() {
     h('h2', { class: 'z-title', tabindex: '-1' }, h('span', { class: 'plate-pink', 'aria-hidden': 'true' }, words.cloneNode(true)), h('span', { class: 'plate-ink' }, words)),
     h('div', { class: 'z-side' },
       h('p', { class: 'z-summary' }, h('b', {}, `${plan.length} ${plan.length === 1 ? 'post' : 'posts'} in ${subCount} ${subCount === 1 ? 'subreddit' : 'subreddits'}.`),
-        ` Each one sits in one of that subreddit’s strongest ${WINDOW_HOURS}-hour windows, at least 24 hours from your other posts there. Times are ${state.timeZone}.`),
+        ` Each one sits in one of that subreddit’s strongest ${WINDOW_HOURS}-hour windows, at least 24 hours from your other posts there. Times are ${state.timeZone}.`,
+        fitSentence(analyzed)),
       actions,
       h('div', { class: 'z-key' },
         h('dl', { 'aria-label': 'How to read the strips' },
@@ -282,6 +337,8 @@ function render() {
         h('p', {}, 'Peak windows hold an hour within 10% of that subreddit’s best hour of the week, Strong ones within 30%. Where windows overlap the inks print over each other; each post has its own start time, so posting at the start of its window keeps them apart.'))));
 
   const notices = [];
+  if (state.account?.loading) notices.push(h('p', { class: 'notice', role: 'status' }, `Reading u/${state.account.loading}’s posts to see where you do best… The plan updates when that’s done.`));
+  if (state.account?.error) notices.push(h('p', { class: 'notice' }, state.account.error));
   if (editedCount) {
     notices.push(h('div', { class: 'z-stop', role: 'status' },
       h('p', {}, `You changed ${editedCount === 1 ? '1 post' : `${editedCount} posts`}. The spreadsheet, calendar reminders and link include your changes.`),
@@ -303,6 +360,7 @@ function render() {
       h('td', {}, h('ol', { class: 'time-chips', 'aria-label': 'Best windows, strongest first' },
         topWindows(scores).map((w, i) => h('li', { class: `chip chip-${i + 1}` }, h('span', { class: 'chip-rank', 'aria-hidden': 'true' }, String(i + 1)), `${DAYS[Math.floor(w / 24)].slice(0, 3)} ${windowText(w)}`)))),
       h('td', { 'data-label': 'Based on' }, h('span', { class: `tag tag-${conf.level}`, title: conf.tip }, conf.label)),
+      state.account?.posts ? h('td', { 'data-label': 'Your posts' }, fitCell(fits.get(name.toLowerCase()), analyzed.find((a) => a.name === name))) : null,
       h('td', { class: 'num', 'data-label': 'Removed by Reddit' }, removalTag(r.removals)),
       h('td', { class: 'num' }, h('a', { href: `./?source=reddit&q=${encodeURIComponent(name)}`, 'aria-label': `Full analysis of r/${name}` }, 'Details')));
   });
@@ -314,13 +372,36 @@ function render() {
     h('section', { class: 'panel planner-summary' },
       h('div', { class: 'panel-head' }, h('h3', {}, 'Best times by subreddit'), h('p', {}, `Each subreddit’s three strongest ${WINDOW_HOURS}-hour windows, numbered like the heatmap.`)),
       h('div', { class: 'table-scroll' }, h('table', { class: 'data' },
-        h('thead', {}, h('tr', {}, ['Subreddit', 'Best windows', 'Based on', 'Removed by Reddit', ''].map((c, i) => h('th', { scope: 'col', class: i >= 3 ? 'num' : null }, c)))),
+        h('thead', {}, h('tr', {}, ['Subreddit', 'Best windows', 'Based on', state.account?.posts ? 'Your posts' : null, 'Removed by Reddit', '']
+          .filter((c) => c !== null).map((c, i, all) => h('th', { scope: 'col', class: i >= all.length - 2 ? 'num' : null }, c)))),
         h('tbody', {}, summaryRows))),
       tagKey(analyzed),
       feedbackHref() ? h('p', { class: 'panel-foot' }, h('span', {}, 'Posted at these times? ', h('a', { href: feedbackHref({ topic: 'times' }) }, 'Tell us how it went'), ', or suggest a subreddit to load every day.')) : null),
     failed.length ? h('div', { class: 'notice' }, h('strong', {}, 'Left out of the plan: '),
       failed.map((f, i) => [i ? '; ' : '', `r/${f.name} (${f.error})`])) : null].filter(Boolean));
   drawHeat?.();
+}
+
+/** One sentence on how the poster's own results changed the plan, or null. */
+function fitSentence(analyzed) {
+  if (!state.account?.posts) return null;
+  const list = (xs) => xs.map((a) => `r/${a.name}`).join(', ');
+  const more = analyzed.filter((a) => a.change > 0), fewer = analyzed.filter((a) => a.change < 0);
+  const who = `u/${state.account.username}`;
+  if (!more.length && !fewer.length) return ` ${who}’s posts don’t clearly do better or worse in any of these subreddits yet, so each gets the same number.`;
+  const parts = [];
+  if (more.length) parts.push(`one more post a week in ${list(more)}, where your posts usually beat most others`);
+  if (fewer.length) parts.push(`one fewer in ${list(fewer)}, where they usually don’t`);
+  return ` From ${who}’s last 90 days: ${parts.join('; ')}.`;
+}
+
+/** "Beat 71% of posts" over how many of the poster's posts, and the change it made, for the table. */
+function fitCell(fit, a) {
+  if (!fit || !fit.ranked) return h('span', { class: 'sub-meta' }, 'No posts here yet');
+  const text = `Beat ${Math.round(fit.beat * 100)}% (${fit.ranked} ${fit.ranked === 1 ? 'post' : 'posts'})`;
+  if (fit.ranked < FIT_MIN_POSTS) return h('span', { title: `Fewer than ${FIT_MIN_POSTS} posts, so the plan doesn't change for it yet.` }, text);
+  const change = a?.change > 0 ? h('span', { class: 'tag tag-strong' }, '+1 a week') : a?.change < 0 ? h('span', { class: 'tag tag-removed-mid' }, '−1 a week') : null;
+  return h('span', {}, text, change ? ' ' : null, change);
 }
 
 /* ---------- the week, zine style ---------- */

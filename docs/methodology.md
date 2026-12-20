@@ -251,6 +251,16 @@ suggested posting time, so two windows that overlap still have different start t
 move or swap posts by hand; the planner suggests the subreddit's strongest windows and warns, without
 blocking, when a change puts two posts in one subreddit less than 24 hours apart.
 
+Given a Reddit username, the planner also changes how many posts each subreddit gets. Each of the
+account's posts from the last 90 days is ranked against the planned subreddit's settled posts, as on
+the Account page. A subreddit where the account's posts beat at least 60% of its posts on average,
+over at least three posts, gets one more post a week; one where they beat under 40% gets one fewer,
+never fewer than one. This was added in December 2026 because a creator's own results varied much
+more by subreddit than by hour: across 85 of one creator's posts over six weeks, the hour's relative
+score barely tracked how a post did (correlation 0.07), while the creator's typical share of posts
+beaten ranged from about 1% to 75% between subreddits. Thresholds of 60% and 40% are judgement calls,
+and a few posts per subreddit is a small sample, so the change is one post either way.
+
 ## 4. Evaluation
 
 ### 4.1 Design
@@ -412,7 +422,10 @@ usual. Both sets of hours mostly reflected when popular regulars post.
 
 All code is MIT-licensed in this repository. The scoring is in
 [`site/js/analysis.js`](../site/js/analysis.js) with unit tests in `tests/`; the daily snapshots used
-for evaluation are published with the site under `data/reddit/`.
+for evaluation are published with the site under `data/reddit/`. Since December 2026 the published
+snapshots replace usernames with stand-ins numbered within each file (`p1`, `p2`, ...). The same-poster
+comparison only needs to know which posts share a poster, so scores are unchanged; on twelve saved
+snapshots the scores, basis and reliability were identical before and after.
 
 ## 8. Future work
 
