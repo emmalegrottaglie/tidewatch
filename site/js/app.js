@@ -299,7 +299,11 @@ function render({ animate = false } = {}) {
         const rate = r.activity.rate[best.slot];
         const rates = r.activity.rate.filter((x) => x !== null);
         const busier = Math.round((rates.filter((x) => x < rate).length / rates.length) * 100);
-        reasons.push(`${name} is busier then than ${busier}% of the week (${fmtNum(rate)} ${activityLabel})`);
+        // An hour the comment reads never covered is scored by its hour of day on the other days
+        // (bestTimes in analysis.js), so there is no measured rate to quote for it.
+        reasons.push(rate === null
+          ? `that is one of the busier times of day on ${name}, going by the other days that were read`
+          : `${name} is busier then than ${busier}% of the week (${fmtNum(rate)} ${activityLabel})`);
       }
       if (perfCounts) reasons.push(data.audience
         ? `posts published then did ${vsUsual(r.grid.score[best.slot])} on ${metricNoun}`

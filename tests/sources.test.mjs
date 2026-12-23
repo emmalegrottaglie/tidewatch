@@ -25,6 +25,11 @@ test('hours after the archive stopped are not counted as hours when nobody was o
   assert.deepEqual(skipArchiveGap(fixed).activity.intervals, fixed.activity.intervals, 'correcting twice changes nothing');
 });
 
+test('the note on how much activity was read leaves the silent hours out', () => {
+  const notes = ['The comment activity view covers 31.5 days of the last 36, because it is busy.', 'Another note.'];
+  assert.deepEqual(skipArchiveGap({ ...read(3.5 * DAY), notes }).notes, ['The comment activity view covers 28.0 days of the last 36, because it is busy.', 'Another note.']);
+});
+
 test('coverage resumes with the first thing recorded after the stop', () => {
   const back = ARCHIVE_STOPPED + 10 * DAY;
   const d = skipArchiveGap(read(12 * DAY, [back + HOUR, back]));

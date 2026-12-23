@@ -110,7 +110,11 @@ export function skipArchiveGap(data) {
   if (last <= ARCHIVE_STOPPED) return { ...data, posts };
   const resumed = activity.timestamps.reduce((min, t) => (t > ARCHIVE_STOPPED && t < min ? t : min), Infinity);
   const intervals = activity.intervals.flatMap(([a, b]) => [[a, Math.min(b, ARCHIVE_STOPPED)], [Math.max(a, resumed), b]]).filter(([a, b]) => b > a);
-  return { ...data, posts, activity: { ...activity, intervals }, archiveStopped: resumed === Infinity ? ARCHIVE_STOPPED : null };
+  // The note on how much comment activity was read counted those hours too.
+  const days = intervals.reduce((sum, [a, b]) => sum + b - a, 0) / DAY;
+  const span = days < 1 ? `${Math.round(days * 24)} hours` : `${days.toFixed(1)} days`;
+  const notes = data.notes?.map((n) => n.replace(/^(The comment activity view covers )[\d.]+ (?:hours|days)/, `$1${span}`));
+  return { ...data, ...(notes && { notes }), posts, activity: { ...activity, intervals }, archiveStopped: resumed === Infinity ? ARCHIVE_STOPPED : null };
 }
 // Only posts this old are scored: the archive's second fetch happens around 36 hours.
 const REDDIT_SETTLED_HOURS = 48;
