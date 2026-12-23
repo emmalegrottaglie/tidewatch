@@ -47,11 +47,12 @@ function groupRows(rows, keyOf, labels) {
  * Summarize an account.
  * posts: from readRedditAccount (sources.js). benchmarks: Map of lower-case subreddit name to sorted
  * upvote scores (subredditBenchmark), missing or null when unavailable.
- * Posts younger than `settleHours` are left out of the comparisons (their scores aren't final), and
+ * Posts younger than `settleHours`, and ones marked `unsettled` because the archive never went back
+ * for their final votes, are left out of the comparisons, and
  * posts on the account's own profile are counted but not compared.
  */
 export function summarizeAccount(posts, benchmarks, { timeZone = 'UTC', now = Date.now(), settleHours = 48 } = {}) {
-  const settled = posts.filter((p) => p.createdAt <= now - settleHours * 3600_000);
+  const settled = posts.filter((p) => !p.unsettled && p.createdAt <= now - settleHours * 3600_000);
   const rows = settled.filter((p) => !p.profile).map((p) => {
     const bench = benchmarks.get(p.subreddit.toLowerCase());
     // A removed post nobody saw can't be ranked fairly; it is counted under removals instead.

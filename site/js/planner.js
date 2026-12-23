@@ -12,7 +12,7 @@ import {
   withWindows, windowStrength, windowGap, topWindows, applyEdits, editsOf, encodeEdits, decodeEdits,
   moveOptions, swapOptions, movePost, nearbyPost, dayOverlap, postsPerWeekFor, FIT_MIN_POSTS,
 } from './planner-core.js';
-import { h, timeZones, download, localZone, hour12, setupForgetButton, setupFeedbackLink, feedbackHref } from './ui.js';
+import { h, timeZones, download, localZone, hour12, setupForgetButton, setupFeedbackLink, feedbackHref, archiveStoppedNote } from './ui.js';
 import { initTheme } from './theme.js';
 
 initTheme();
@@ -337,6 +337,8 @@ function render() {
         h('p', {}, 'Peak windows hold an hour within 10% of that subreddit’s best hour of the week, Strong ones within 30%. Where windows overlap the inks print over each other; each post has its own start time, so posting at the start of its window keeps them apart.'))));
 
   const notices = [];
+  const stopped = analyzed.find((a) => a.data.archiveStopped)?.data.archiveStopped;
+  if (stopped) notices.push(h('p', { class: 'notice' }, archiveStoppedNote(stopped)));
   if (state.account?.loading) notices.push(h('p', { class: 'notice', role: 'status' }, `Reading u/${state.account.loading}’s posts to see where you do best… The plan updates when that’s done.`));
   if (state.account?.error) notices.push(h('p', { class: 'notice' }, state.account.error));
   if (editedCount) {

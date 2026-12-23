@@ -45,7 +45,11 @@ jobs:
       - name: Bluesky benchmark
         run: node scripts/bluesky-benchmark.mjs data
 
+      # When the Reddit archive is down, the previous snapshots stay in data/ and the Bluesky update is
+      # still published. Without the existing data (its checkout failed) a failure stops the job
+      # instead, so publishing can't replace every snapshot with nothing.
       - name: Reddit snapshots
+        continue-on-error: ${{ steps.data.outcome == 'success' }}
         run: node scripts/reddit-snapshots.mjs data --budget-minutes 140
 
       - name: Publish the data branch
