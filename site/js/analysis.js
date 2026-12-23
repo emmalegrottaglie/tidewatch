@@ -488,7 +488,8 @@ export function groupBy(posts, keyFn, metric = 'engagement') {
  *   audience: true when `activity` measures the community (comments, everyone's posts) rather than
  *   one account's own posting schedule, so it can stand for when the audience is around.
  */
-export function analyze(data, { timeZone, metric = 'engagement', now = Date.now(), minAgeHours = 24 } = {}) {
+export function analyze(data, { timeZone, metric = 'engagement', now = data.snapshot?.fetchedAt ?? Date.now(), minAgeHours = 24 } = {}) {
+  // A saved copy is judged as of when it was read: posts that were new then never got final counts in it.
   const all = (data.posts || []).filter((p) => Number.isFinite(p.createdAt));
   const cutoff = now - minAgeHours * HOUR;
   // Posts younger than minAgeHours are still collecting interactions, so they would look worse than they are.

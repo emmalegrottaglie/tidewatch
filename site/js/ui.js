@@ -76,3 +76,9 @@ export function download(name, text, type) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+/** What to tell people when a subreddit's data ends because the Reddit archive stopped collecting. */
+export function archiveStoppedNote(stopped) {
+  const day = new Date(stopped).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+  return `The Reddit archive Tidewatch reads from stopped collecting new posts on ${day}, so these results use posts from before then. A subreddit's best hours change slowly, so they are still a good guide.`;
+}

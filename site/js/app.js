@@ -3,7 +3,7 @@ import { analyze, DAYS, hourLabel as fmtHour, gridToCSV, rankSlots, metricValue,
 import { renderHeatmap, renderArea, renderBars, legend, divergingLegend } from './charts.js';
 import { readFile, rowsToPosts } from './importer.js';
 import { initTheme } from './theme.js';
-import { h, timeZones, download, localZone, hour12, setupForgetButton, setupFeedbackLink, feedbackHref } from './ui.js';
+import { h, timeZones, download, localZone, hour12, setupForgetButton, setupFeedbackLink, feedbackHref, archiveStoppedNote } from './ui.js';
 
 initTheme();
 
@@ -326,10 +326,11 @@ function render({ animate = false } = {}) {
   if (data.snapshot) {
     const when = new Date(data.snapshot.fetchedAt).toLocaleString();
     noteNodes.unshift(h('p', {}, data.snapshot.kind === 'browser'
-      ? `This is your earlier read from ${when}, saved in this browser for 12 hours. `
+      ? `This is your earlier read from ${when}, saved in this browser. `
       : `The daily update read this from the archive on ${when}. `,
       h('button', { type: 'button', class: 'link-button', onclick: () => start(state.source.id, state.query, { live: true }) }, 'Read it again now')));
   }
+  if (data.archiveStopped) noteNodes.unshift(h('p', {}, archiveStoppedNote(data.archiveStopped)));
   const feedback = state.source.id === 'reddit' ? feedbackHref({ topic: 'times', sub: data.profile.name.replace(/^r\//, '') }) : null;
   if (feedback && best) noteNodes.push(h('p', {}, 'Posted at these times? ', h('a', { href: feedback }, 'Tell us how it went'), ' so we can improve them.'));
   if (noteNodes.length) verdict.append(h('div', { class: 'notes' }, noteNodes));

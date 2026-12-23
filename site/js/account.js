@@ -90,7 +90,7 @@ function draw(account, benchmarks) {
     o.beat !== null ? ['On average, a post beat ', h('strong', {}, pct(o.beat)), ' of the other posts in its subreddit, where 50% is typical. '] : '',
     o.removed ? `${o.removed} of them ${o.removed === 1 ? 'was' : 'were'} removed${o.removedByReddit ? ` (${o.removedByReddit} by Reddit's filters)` : ''}.` : 'None were removed.');
   const notes = [];
-  if (o.young) notes.push(`${o.young} post${o.young === 1 ? ' is' : 's are'} under two days old and still collecting votes, so ${o.young === 1 ? 'it is' : 'they are'} counted but not compared yet.`);
+  if (o.young) notes.push(`${o.young} post${o.young === 1 ? ' is' : 's are'} too new for the archive to have a final vote count, so ${o.young === 1 ? 'it is' : 'they are'} counted but not compared yet.`);
   if (o.profilePosts) notes.push(`${o.profilePosts} post${o.profilePosts === 1 ? ' is' : 's are'} on the profile itself and aren't compared with a subreddit.`);
   const missing = s.subreddits.filter((x) => !x.compared).map((x) => `r/${x.name}`);
   if (missing.length) notes.push(`The archive couldn't give a comparison for ${missing.join(', ')}, so posts there show no ranking.`);

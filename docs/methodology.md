@@ -59,6 +59,13 @@ Shift archive, which records each post at submission and re-reads it about 36 ho
 its score and comment count. Tidewatch only scores posts older than 48 hours, so every score comes
 from that second reading.
 
+The archive stopped collecting on 17 December 2026 at 18:10 UTC, when Reddit began blocking it. In
+copies read after that, posts from the 48 hours before the stop never got their second reading, so
+they are left out: of those from the final six hours, about 60% stood at 1 point or less, against
+about 28% normally. Until 23 December 2026 Tidewatch scored them, and also counted the 25 to 88
+silent hours in each published copy as hours when nobody was online, which pulled best times away
+from Thursday evening to Monday. Both are now corrected when a copy is loaded.
+
 **Window.** The last 28 days for busy subreddits, up to 90 days for quiet ones, aiming at about 1,800
 posts. Very busy subreddits are sampled: one page of posts before each of 84 moments, two hours apart,
 rotated across four weeks.

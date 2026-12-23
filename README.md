@@ -199,11 +199,25 @@ in one run. A run has two steps:
    stay on it. Posts keep their Reddit link, which the analysis uses to show top posts, so the
    archive and Reddit itself still show who posted each one.
 
-   The analyzer and the planner load a snapshot when one exists and is under three days old, and
-   offer to read the subreddit live instead. Subreddits without a snapshot are read live once and
-   kept in the browser (IndexedDB). Copies under 12 hours old open instantly. Copies up to 7 days
-   old are re-read in the background, one at a time, about 15 seconds after the analyzer or planner
-   opens (`refreshStaleReads` in [`site/js/sources.js`](site/js/sources.js)). This background
+   The archive stopped collecting on 17 December 2026 at 18:10 UTC, when Reddit began blocking it
+   ([issue 99](https://github.com/ArthurHeitmann/arctic_shift/issues/99)), and its API has been
+   failing since 21 December. `skipArchiveGap` in [`site/js/sources.js`](site/js/sources.js) corrects
+   every copy read after the stop: the hours without data are cut out of the audience signal, up to
+   the first post or comment recorded afterwards, and posts from the last two days before the stop
+   are left out of the scores because the archive never re-read their votes. The analyzer and planner
+   say when results end at the stop.
+
+   When the archive is down, the Reddit step fails without failing the run: the previous snapshots
+   stay and the Bluesky update is still published. If the existing data couldn't be checked out
+   either, the run stops, so it can't publish an empty set.
+
+   The analyzer and the planner load a snapshot when one exists and is under 30 days old, and
+   offer to read the subreddit live instead. The pipeline refreshes them daily, so older ones only
+   appear while the archive is down. A saved copy is scored as of when it was read, so posts that
+   were under two days old then stay out of the scores. Subreddits without a snapshot are read live
+   once and kept in the browser (IndexedDB). Copies under 12 hours old open instantly, and older ones
+   are used when a live read fails. Copies up to 7 days old are re-read in the background, one at a
+   time, about 15 seconds after the analyzer or planner opens (`refreshStaleReads` in [`site/js/sources.js`](site/js/sources.js)). This background
    refresh waits while the page runs its own read, stops when the tab is hidden, offline or on a
    data saver, and refreshes at most five per visit. Nothing about which subreddits a visitor uses
    leaves their browser except the archive requests themselves, which are the same ones a manual

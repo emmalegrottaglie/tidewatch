@@ -20,6 +20,7 @@
 // a method beats random hours, or the first method, by more than chance.
 
 import { readdir, readFile } from 'node:fs/promises';
+import { skipArchiveGap } from '../site/js/sources.js';
 import { join } from 'node:path';
 import { scoreSlots, bestTimes, activityRate, percentileRanks, slotOf, smoothRing, metricValue, collapseGrid } from '../site/js/analysis.js';
 import { argValue, isMain } from './util.mjs';
@@ -60,7 +61,7 @@ export async function backtest(dir, { metric = 'upvotes', top = 18, timeZone = '
   const files = (await readdir(dir)).filter((f) => f.endsWith('.json') && f !== 'index.json' && (!wanted || wanted.has(f.slice(0, -5).toLowerCase())));
   const cases = []; // { sub, results: { method: { samePoster, beatOwn, anyPost } }, random: [same] }
   for (const file of files) {
-    const data = JSON.parse(await readFile(join(dir, file), 'utf8'));
+    const data = skipArchiveGap(JSON.parse(await readFile(join(dir, file), 'utf8')));
     const posts = data.posts.filter((p) => !p.excludeFromPerformance && p.createdAt <= data.fetchedAt - SETTLE_MS);
     if (posts.length < 200 || !data.activity?.timestamps?.length) continue;
     const t0 = Math.min(...posts.map((p) => p.createdAt)), t1 = Math.max(...posts.map((p) => p.createdAt));

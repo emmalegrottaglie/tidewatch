@@ -18,7 +18,10 @@ async function getJSON(url, { signal, retries = 2 } = {}) {
       // than give up after a second or two: 3, 8 and 20 seconds, plus jitter.
       const waits = [3000, 8000, 20000];
       if (attempt < waits.length) { await sleep(waits[attempt] + Math.random() * 1500, signal); continue; }
-      throw new SourceError(`Couldn't reach ${new URL(url).host}. Check your connection, or try again in a minute.`);
+      // While the archive is down its error answers carry no CORS header either, so they land here too.
+      throw new SourceError(url.startsWith(ARCTIC)
+        ? `Couldn't reach the Reddit archive. It may be down for now (${ARCTIC_STATUS} shows its state), or check your connection.`
+        : `Couldn't reach ${new URL(url).host}. Check your connection, or try again in a minute.`);
     }
     if (res.status === 429 && attempt < retries) {
       const wait = Number(res.headers.get('retry-after') || res.headers.get('x-ratelimit-reset') || 5);
@@ -82,6 +85,33 @@ async function pool(jobs, limit) {
 // comment totals.
 
 const ARCTIC = 'https://arctic-shift.photon-reddit.com/api';
+const ARCTIC_STATUS = 'status.arctic-shift.photon-reddit.com';
+
+/**
+ * When the archive stopped collecting. It has recorded nothing since this moment, because Reddit
+ * started blocking it (https://github.com/ArthurHeitmann/arctic_shift/issues/99). A copy read after
+ * it has two faults, which skipArchiveGap corrects.
+ */
+export const ARCHIVE_STOPPED = Date.UTC(2026, 11, 17, 18, 10, 20);
+/** Posts from the last two days before the stop missed the archive's second visit, so their vote counts are first impressions, not final. */
+export const missedSecondVisit = (createdAt) => createdAt > ARCHIVE_STOPPED - REDDIT_SETTLED_HOURS * 3600_000 && createdAt <= ARCHIVE_STOPPED;
+
+/**
+ * Correct a subreddit read for the time the archive wasn't collecting. The hours after it stopped
+ * would otherwise count as hours when nobody was online, so they are cut out of the activity
+ * coverage, up to the first post or comment recorded afterwards (so coverage resumes by itself when
+ * the archive does). Posts that missed its second visit are left out of the scores.
+ * Coverage that ends before the stop is left as it is.
+ */
+export function skipArchiveGap(data) {
+  const { activity } = data;
+  const last = Math.max(0, ...(activity?.intervals || []).map(([, end]) => end));
+  const posts = data.posts.map((p) => (missedSecondVisit(p.createdAt) ? { ...p, excludeFromPerformance: true } : p));
+  if (last <= ARCHIVE_STOPPED) return { ...data, posts };
+  const resumed = activity.timestamps.reduce((min, t) => (t > ARCHIVE_STOPPED && t < min ? t : min), Infinity);
+  const intervals = activity.intervals.flatMap(([a, b]) => [[a, Math.min(b, ARCHIVE_STOPPED)], [Math.max(a, resumed), b]]).filter(([a, b]) => b > a);
+  return { ...data, posts, activity: { ...activity, intervals }, archiveStopped: resumed === Infinity ? ARCHIVE_STOPPED : null };
+}
 // Only posts this old are scored: the archive's second fetch happens around 36 hours.
 const REDDIT_SETTLED_HOURS = 48;
 
@@ -195,9 +225,11 @@ async function postPageSpan(params, signal) {
 /**
  * Popular subreddits are precomputed every day by the data pipeline (scripts/reddit-snapshots.mjs)
  * and served from this site, which spares the archive and the visitor ~70 requests. Returns null
- * when there is no snapshot or it is more than three days old, and the caller reads live instead.
+ * when there is no snapshot or it is more than 30 days old, and the caller reads live instead. The
+ * pipeline refreshes them daily; the long limit is for when the archive is down, since the best
+ * hours of a week change slowly and an older copy, shown with its date, beats an error.
  */
-const SNAPSHOT_MAX_AGE = 3 * DAY;
+const SNAPSHOT_MAX_AGE = 30 * DAY;
 let snapshotIndex = null;
 async function redditSnapshot(name, signal) {
   try {
@@ -205,7 +237,7 @@ async function redditSnapshot(name, signal) {
     const entry = (await snapshotIndex).subs?.[name.toLowerCase()];
     if (!entry || Date.now() - entry.fetchedAt > SNAPSHOT_MAX_AGE) return null;
     const res = await fetch(`data/reddit/${name.toLowerCase()}.json`, { signal });
-    return res.ok ? { ...(await res.json()), audience: true, snapshot: { fetchedAt: entry.fetchedAt, kind: 'daily' } } : null;
+    return res.ok ? { ...skipArchiveGap(await res.json()), audience: true, snapshot: { fetchedAt: entry.fetchedAt, kind: 'daily' } } : null;
   } catch (e) {
     if (e.name === 'AbortError') throw e;
     snapshotIndex = null;
@@ -216,8 +248,9 @@ async function redditSnapshot(name, signal) {
 /**
  * Subreddits outside the daily snapshots are read live, which takes a while, so each live read is
  * kept in this browser (IndexedDB) and opening the same subreddit again within 12 hours is
- * instant. Older copies are kept for up to 7 days so refreshStaleReads can bring them up to date
- * in the background, and are deleted after that. Nothing in the store leaves the browser.
+ * instant. Older copies are kept for up to 7 days, so refreshStaleReads can bring them up to date
+ * in the background and a read that fails can fall back to them, and are deleted after that.
+ * Nothing in the store leaves the browser.
  * Storage can be missing or blocked (private windows, Node in the pipeline); then nothing is kept.
  */
 const BROWSER_CACHE_MAX_AGE = 12 * 3600_000;
@@ -237,11 +270,11 @@ function withReadStore(mode, use) {
     };
   });
 }
-async function browserCachedRead(key) {
+async function browserCachedRead(key, maxAge = BROWSER_CACHE_MAX_AGE) {
   try {
     const entry = await withReadStore('readonly', (store) => store.get(key));
-    return entry && Date.now() - entry.fetchedAt < BROWSER_CACHE_MAX_AGE
-      ? { ...entry.data, snapshot: { fetchedAt: entry.fetchedAt, kind: 'browser' } }
+    return entry && Date.now() - entry.fetchedAt < maxAge
+      ? { ...skipArchiveGap(entry.data), snapshot: { fetchedAt: entry.fetchedAt, kind: 'browser' } }
       : null;
   } catch { return null; }
 }
@@ -379,6 +412,12 @@ const reddit = {
       const result = await readSubreddit(name, { signal, onProgress });
       await browserSaveRead(cacheKey, result);
       return result;
+    } catch (e) {
+      // The archive is down or busy: an older copy in this browser beats an error, unless the
+      // visitor asked for a fresh read.
+      const saved = live || !(e instanceof SourceError) ? null : await browserCachedRead(cacheKey, BROWSER_KEEP_MAX_AGE);
+      if (saved) return saved;
+      throw e;
     } finally {
       foregroundReads -= 1;
     }
@@ -470,6 +509,7 @@ export async function readRedditAccount(username, { signal, onProgress, days = 9
       title: r.title || '',
       url: `https://www.reddit.com/r/${r.subreddit}/comments/${r.id}/`,
       profile: /^u_/i.test(r.subreddit),
+      unsettled: missedSecondVisit(r.created_utc * 1000),
       crosspost: Boolean(r.crosspost_parent),
     });
   }
@@ -481,7 +521,7 @@ export async function readRedditAccount(username, { signal, onProgress, days = 9
  * fresh read), sorted ascending, for ranking an account's posts against; removed posts nobody saw
  * are left out, as in the main scores.
  */
-export function benchmarkFrom(data, now = Date.now()) {
+export function benchmarkFrom(data, now = data.snapshot?.fetchedAt ?? Date.now()) {
   const settled = now - REDDIT_SETTLED_HOURS * 3600_000;
   return data.posts.filter((p) => !p.excludeFromPerformance && p.createdAt <= settled).map((p) => p.metrics.upvotes).sort((a, b) => a - b);
 }
@@ -575,7 +615,7 @@ async function readSubreddit(name, { signal, onProgress }) {
     if (commentDays < days * 0.9) notes.push(`The comment activity view covers ${commentDays < 1 ? `${Math.round(commentDays * 24)} hours` : `${commentDays.toFixed(1)} days`} of the last ${days}, ${why}. Hours outside it are left blank there.`);
     activity = { timestamps: commentsRes.items.map((c) => c.created_utc * 1000), intervals: commentsRes.intervals, label: 'comments per hour' };
   }
-  return {
+  return skipArchiveGap({
     profile: {
       name: `r/${sub}`,
       url: `https://www.reddit.com/r/${sub}/`,
@@ -593,7 +633,7 @@ async function readSubreddit(name, { signal, onProgress }) {
     notes,
     method: 'Each post is scored by its upvotes and comments as the archive recorded them on its second visit, about 36 hours after posting. Posts younger than two days are left out because they haven’t been re-read yet.',
     sourceCredit: { label: 'Arctic Shift archive', url: 'https://github.com/ArthurHeitmann/arctic_shift' },
-  };
+  });
 }
 
 /* ----------------------------------------------------------------- Bluesky */
