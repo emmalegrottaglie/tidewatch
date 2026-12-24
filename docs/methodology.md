@@ -205,6 +205,11 @@ reliability fell from 0.90 to 0.10 and in r/TransAngel from 0.74 to 0, so in tho
 apparent best hours were the regulars' posting habits. In 12 of the 13 subreddits the recommendations
 follow audience activity.
 
+A recheck on 24 December 2026, on snapshots with posts up to 17 December, found two of the 13 above
+their bar, both weakly: r/dickgirls (0.52 against 0.45, trust 0.13) and r/VenusTrans (0.45 against
+0.38, trust 0.12). r/GoneWildTrans, a near miss in November, fell to 0. In the other 11 the
+recommendations follow audience activity.
+
 ### 3.4 The best-time score
 
 The best-time score blends two signals, each rescaled to 0 to 1 over the week:
@@ -355,6 +360,28 @@ the best-time score reached 0.506 on the same-poster measure against 0.500 for r
 and "how posts did, against each poster's usual" reached 0.512 (t 1.95). In general subreddits,
 where few people post more than once or twice, the same-poster measure rests on fewer posts and the
 results cannot be told apart from chance.
+
+**Recheck, 24 December 2026.** The backtest was repeated on snapshots read on 20 and 21 December. The
+archive stopped collecting on 17 December, so 97% of the scored posts in the 13 subreddits were
+already in the snapshots behind the December results above: this is mostly the same evidence, not an
+independent confirmation. Upvotes, best-time score against random hours:
+
+| Test | Same poster | t | Beat own usual | t |
+| --- | --- | --- | --- | --- |
+| 13 subreddits of the November run | 0.510 vs 0.500 | 1.71 | 53.5% vs 49.8% | 2.13 |
+| 38 creator subreddits | 0.502 vs 0.500 | 0.39 | 50.8% vs 49.8% | 0.92 |
+| All 66 snapshots | 0.508 vs 0.500 | 1.20 | 49.9% vs 47.5% | 1.85 |
+| 13 subreddits, only posts from 29 November on | 0.499 vs 0.500 | −0.09 | 52.0% vs 49.1% | 1.65 |
+| 13 subreddits, snapshots of 6 December | 0.495 vs 0.500 | −0.97 | 47.6% vs 49.8% | −1.10 |
+
+The fourth row is the strictest test: it trains on posts and comments from before 29 November and
+tests only on later posts, none of which the November run could have scored. It was a one-off
+analysis, not an option of the script, with one split per subreddit and only 582 test posts in the
+recommended hours. The last row shows how unstable the result is, since snapshots taken two weeks
+earlier point the other way. No row reaches the t statistic needed (about 2.2 with 13 subreddits), so
+the conclusion is unchanged: no measurable edge for the same poster. The November finding that "where
+top 10% of posts were created" does worse than the best-time score did not hold up either (0.505
+against 0.510, paired t −0.52).
 
 ### 4.3 Interpretation
 
