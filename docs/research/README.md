@@ -4,7 +4,7 @@ This folder holds research notes for agents and maintainers working on Tidewatch
 collects primary evidence, labels its confidence, states its limitations, and translates findings
 into concrete implications for the tool.
 
-Compiled 17 December 2026; updated 18 December 2026.
+Compiled 17 December 2026; updated 24 December 2026.
 
 ## Documents
 
@@ -12,14 +12,17 @@ Compiled 17 December 2026; updated 18 December 2026.
 | --- | --- | --- | --- | --- |
 | [`posting-time-sources.md`](posting-time-sources.md) | Detailed source review behind the Tidewatch methodology paper: posting time on Reddit and comparable platforms, statistical methods, commercial tools as contrast, unverified sources and open questions | 30 November 2026 | June 2027 | Stable reference; older source review |
 | [`reddit-posting-times.md`](reddit-posting-times.md) | Synthesis of the 2026 Reddit posting-time evidence (KissMyPost 2026 and Syften 2026) with older research, confidence levels and Tidewatch actions; NSFW gap linked to the NSFW note | 17 December 2026 (cross-linked 18 December 2026) | June 2027 | Stable synthesis; vendor studies are recent and may be corrected |
-| [`nsfw-social-media-posting-times.md`](nsfw-social-media-posting-times.md) | External evidence on NSFW social-media posting times: Pornhub and ISP viewer-traffic data, OnlyFans guides, Fansly official mechanics and creator threads, third-party Fansly tools, NSFW Reddit guidance, peer-reviewed context, gaps and a separate internal appendix | 18 December 2026 | June 2027 | New; direct peer-reviewed posting-time evidence not found; several sources are vendor/practitioner claims |
+| [`nsfw-social-media-posting-times.md`](nsfw-social-media-posting-times.md) | External evidence on NSFW social-media posting times: Pornhub and ISP viewer-traffic data, OnlyFans guides, Fansly official mechanics and creator threads, third-party Fansly tools, NSFW Reddit guidance, peer-reviewed context, gaps and a separate internal appendix | 18 December 2026 (appendix corrected 24 December 2026) | June 2027 | Current synthesis; direct peer-reviewed posting-time evidence not found; several sources are vendor/practitioner claims |
 | [`trans-sex-worker-online-strategies.md`](trans-sex-worker-online-strategies.md) | Safety-first research on online posting strategies for trans sex workers, platform moderation, privacy, legal and payment context, and Tidewatch implications; timing cross-linked to the NSFW note | 17 December 2026 (cross-linked 18 December 2026) | June 2027, or sooner if Reddit rules or Tidewatch NSFW features change | Stable; evidence base is thin and partly dated |
 
 Related project documents outside this folder:
 
 - [`../methodology.md`](../methodology.md) — the methodology paper for Tidewatch's scoring,
   evaluation and limitations.
+- [`../integrity-and-bookkeeping.md`](../integrity-and-bookkeeping.md) — mandatory rules for source
+  records, trusted baselines, double-checking and guarding against data poisoning.
 - [`../../README.md`](../../README.md) — project overview, data pipeline and code map.
+- [`../../AGENTS.md`](../../AGENTS.md) — short entry point for agents working in this repository.
 
 ## How to read the evidence
 
@@ -113,6 +116,10 @@ whether a finding is convenient:
 
 ## How agents should use these notes
 
+All changes to these notes and to the data they describe are subject to the mandatory rules in
+[`../integrity-and-bookkeeping.md`](../integrity-and-bookkeeping.md), summarised for agents in
+[`../../AGENTS.md`](../../AGENTS.md). In addition:
+
 1. **Check the evidence tier and confidence first.** Do not turn a single community survey or a
    vendor blog into a product claim.
 2. **Prefer primary sources with pinpoint locations.** When adding a new claim, cite the page,
@@ -152,6 +159,7 @@ whether a finding is convenient:
 | 30 November 2026 | `posting-time-sources.md` | Initial source review completed. |
 | 17 December 2026 | `reddit-posting-times.md`; `trans-sex-worker-online-strategies.md`; this index | Initial December 2026 compilation; two 2026 vendor timing studies reviewed; no new peer-reviewed timing study found under limited search. |
 | 18 December 2026 | `nsfw-social-media-posting-times.md`; `reddit-posting-times.md`; `trans-sex-worker-online-strategies.md`; `docs/methodology.md`; this index | Added external NSFW/Fansly evidence note and cross-links; reviewed Pornhub, Morichetta et al. (2021), Fansly official docs, OnlyFans/Fansly guides, Postpone r/fansly, Social Rise and related peer-reviewed work; no direct NSFW/Fansly posting-time study found; internal Tidewatch NSFW observations recorded separately in the appendix. |
+| 24 December 2026 | `nsfw-social-media-posting-times.md`; `docs/methodology.md`; `docs/integrity-and-bookkeeping.md`; `AGENTS.md`; this index; `README.md` | Read-only integrity audit of research notes and snapshots: research docs matched `origin/main`, seven cited DOIs matched their metadata, and local snapshots matched `origin/data` by SHA-256. Corrected appendix median eligible count (1,615), removal-information coverage (35/38), removal-rate denominator and reliability settings; corrected misstated recheck figures in `docs/methodology.md`; added mandatory integrity, source-bookkeeping and counter-poisoning rules. |
 
 ## Immediate follow-ups for Tidewatch (from the 17 December 2026 notes)
 

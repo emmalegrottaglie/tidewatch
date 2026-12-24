@@ -1,6 +1,6 @@
 # Posting times in NSFW social media: external evidence and practitioner claims
 
-Research note for Tidewatch. Started 17 December 2026; last updated 18 December 2026. Status:
+Research note for Tidewatch. Started 17 December 2026; last updated 24 December 2026. Status:
 **current synthesis** (external evidence; no user data).
 
 This note collects external evidence about posting times in NSFW social media. It is separate
@@ -466,26 +466,35 @@ Reddit-promotion vendor, Tier 3; dated 15 April 2025; <https://social-rise.com/s
 
 ## 6. Appendix: Tidewatch internal observations (not external evidence)
 
-These figures come from Tidewatch's own snapshots and backtests run on 17 December 2026.
-They are recorded here so the numbers are not lost and are explicitly **not** external
-research. They describe Tidewatch's current public sample, not NSFW social media in general.
+These figures come from Tidewatch's own snapshots and backtests run on 17 December 2026;
+the bookkeeping was corrected on 24 December 2026 after a read-only audit. They are recorded
+here so the numbers are not lost and are explicitly **not** external research. They describe
+Tidewatch's public sample at that date, not NSFW social media in general.
 
-- **Snapshot:** latest `origin/data` at commit `a838450`, snapshot `2026-12-17T19:59Z`; 68
+- **Snapshot:** `origin/data` at commit `a838450`, snapshot `2026-12-17T19:59Z`; 68
   subreddits tracked (30 general, 29 feminine NSFW, 9 masculine NSFW); 69 JSON files in the
-  extraction. Same latest local snapshots were read from `site/data/reddit`.
+  extraction. The same snapshots were read from `site/data/reddit` at the time. Commit `a838450`
+  was later force-pushed off `origin/data`; verify that the object or an archived copy is available
+  before re-running these figures.
 - **Volume:** across 38 NSFW community snapshots, 70,739 posts read and 64,309 eligible
-  (feminine 51,399/46,390; masculine 19,340/17,919; median eligible per community 1,663).
-  36/38 snapshots had removal information.
-- **Removal rates:** about 7.0% of eligible NSFW posts had any removal signal (feminine 7.1%
-  across 27/29 communities; masculine 6.9% across 8/9).
-- **Reliability and fallback:** 34/38 NSFW communities had trust weight 0 or no trust data;
-  only 4 communities had positive trust weight, maximum 0.262, none reaching 1/3. Most
-  recommendations therefore fell back to activity-based ranking.
+  (feminine 51,399/46,390; masculine 19,340/17,919; median eligible per community 1,615,
+  corrected from 1,663). 35/38 snapshots had removal information (27/29 feminine, 8/9 masculine;
+  `transdoms`, `transpinays` and `ftmporn` had no removal lookup; corrected from 36/38).
+- **Removal rates:** among the 61,792 posts in the 35 snapshots with removal lookup (all
+  non-AutoModerator), 4,347 had a removal signal (7.03%): feminine 3,368/47,628 (7.07% across
+  27/29 communities), masculine 979/14,164 (6.91% across 8/9). Removed posts are marked
+  `excludeFromPerformance`, so none of the 64,309 eligible posts carries a removal flag; the earlier
+  wording "7.0% of eligible NSFW posts" named the wrong denominator.
+- **Reliability and fallback:** with a 48-hour cutoff, upvotes and Europe/Madrid, 34/38 NSFW
+  communities had trust weight 0 or no trust data; only 4 communities had positive trust weight,
+  maximum 0.262, none reaching 1/3. Most recommendations therefore fell back to activity-based
+  ranking. With the analyzer's default 24-hour cutoff and engagement metric, 33/38 had trust 0
+  (5 positive, maximum 0.283); neither setting reaches 1/3.
 - **Top-hour spread:** reported top hours varied by community (22:00 for six communities,
   15:00 for four, remaining spread across other hours). Top weekdays: Monday 8, Friday 8,
   Tuesday 6, Thursday 6, Wednesday 5, Saturday 4, Sunday 1.
 - **Backtest (`upvotes`, top 18, Europe/Madrid, 48h cutoff, all 38 NSFW communities, 113
-  cases):** same-poster Tidewatch score 0.500 (t −0.09) versus random 0.501; beat-own-best
+  cases):** same-poster Tidewatch score 0.500 (t −0.09) versus random 0.501; beat-own-usual
   50.1% versus 49.5% (t 0.55); any-post score 0.521 (t 3.28), explained by habitual posters
   rather than timing. Original 13 communities: 53.1% beat-own versus 49.8% (t 1.96). New 25
   communities: 48.6% versus 49.3%; same-poster 0.496; any-post 0.518 (t 2.52).
