@@ -462,14 +462,16 @@ details.table-view[open] > .table-scroll { animation: fade var(--motion-150) var
 
 .planner-progress { padding: 8px 0 28px; }
 .planner-progress-head { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 6px; }
-.progress-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; max-width: 760px; }
-.progress-list li { display: grid; grid-template-columns: minmax(120px, 220px) 120px 1fr; gap: 14px; align-items: center; font-size: 0.95rem; }
+/* As many columns as fit: three on a wide window, one on a phone. Each subreddit is its name and
+   status over a bar the width of its column; a failed one gets a line of its own for the reason. */
+.progress-list { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 18px 36px; }
+.progress-list li { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; align-content: start; align-items: baseline; font-size: 0.95rem; }
 .progress-list .name { font-weight: 600; overflow-wrap: anywhere; }
-.progress-list .meter { margin: 0; }
+.progress-list .meter { margin: 0; grid-area: 2 / 1 / auto / -1; }
 .progress-list .meter i { width: 100%; transform: scaleX(0); transform-origin: left center; transition: transform var(--motion-150) var(--ease-out); }
 .progress-list .status { color: var(--ink-3); }
 .progress-list li[data-state="done"] .status { color: var(--ink-2); }
-.progress-list li[data-state="failed"] .status { color: var(--danger); }
+.progress-list li[data-state="failed"] .status { color: var(--danger); grid-column: 1 / -1; }
 .progress-list li[data-state="failed"] .meter i { background: var(--danger); }
 
 .planner-results { padding-bottom: 72px; display: grid; gap: 20px; }
@@ -697,11 +699,6 @@ details.table-view[open] > .table-scroll { animation: fade var(--motion-150) var
   .planner-summary table.data td:last-child { grid-column: 1 / -1; font-size: 0.9rem; }
 }
 .planner-summary th[scope="row"] { text-align: left; white-space: nowrap; }
-
-@media (max-width: 640px) {
-  .progress-list li { grid-template-columns: 1fr 80px; }
-  .progress-list .status { grid-column: 1 / -1; }
-}
 
 /* Planner heatmap: one subreddit at a time, planned hours ringed. */
 .planner-heat .heat-picker { margin-top: 4px; }
