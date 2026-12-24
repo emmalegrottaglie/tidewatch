@@ -205,10 +205,12 @@ reliability fell from 0.90 to 0.10 and in r/TransAngel from 0.74 to 0, so in tho
 apparent best hours were the regulars' posting habits. In 12 of the 13 subreddits the recommendations
 follow audience activity.
 
-A recheck on 24 December 2026, on snapshots with posts up to 17 December, found two of the 13 above
-their bar, both weakly: r/dickgirls (0.52 against 0.45, trust 0.13) and r/VenusTrans (0.45 against
-0.38, trust 0.12). r/GoneWildTrans, a near miss in November, fell to 0. In the other 11 the
-recommendations follow audience activity.
+A recheck on 24 December 2026, on snapshots read on 20 and 21 December (with posts up to 17
+December), found two of the 13 above their bar, both weakly: r/dickgirls (0.55 against 0.43, trust
+0.20) and r/VenusTrans (0.41 against 0.40, trust 0.02), using the same 48-hour cutoff, upvotes and
+Madrid time. r/GoneWildTrans, a near miss in November, fell to 0. In the other 11 the
+recommendations follow audience activity. These values replace misstated figures in the first
+draft of this paragraph.
 
 ### 3.4 The best-time score
 

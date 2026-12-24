@@ -140,6 +140,10 @@ online posting evidence for trans sex worker communities
 external evidence on NSFW and Fansly posting times plus practitioner claims
 ([`nsfw-social-media-posting-times.md`](docs/research/nsfw-social-media-posting-times.md)).
 
+Mandatory rules for checking sources, recomputing numbers, keeping trusted baselines and guarding
+against data poisoning are in [`docs/integrity-and-bookkeeping.md`](docs/integrity-and-bookkeeping.md);
+[`AGENTS.md`](AGENTS.md) points agents to them.
+
 ## Account check
 
 [`site/account.html`](site/account.html) takes a Reddit username and reads that account's posts from
@@ -336,7 +340,7 @@ site/
   js/tools.js           counters, UTM builder, font styles
 scripts/                data pipeline (Bluesky benchmark, Reddit snapshots) and the backtest
 tests/                  node --test suites and a live smoke test
-docs/                   methodology paper, research notes and source review
+docs/                   methodology paper, integrity rules, research notes and source review
 ```
 
 ## Credits
