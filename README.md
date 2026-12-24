@@ -245,7 +245,9 @@ Copy `./data/public` to `site/data` to see the results in a local server.
 ## Posting planner
 
 The [Planner](site/planner.html) takes up to 25 subreddits and reads each one (snapshots and
-browser copies all at once, the archive one subreddit at a time). It then lays out a week of posts:
+browser copies all at once, the archive one subreddit at a time). A progress list shows each
+subreddit's name, status and bar, in up to three columns on a wide window and one on a phone. It
+then lays out a week of posts:
 each subreddit gets up to the chosen number of posts a week at its strongest hours, at least 24
 hours apart (so 11 pm and midnight count as the same day), and no two subreddits share an hour.
 Each subreddit's #1 hour is always kept when no other subreddit holds it, and Peak hours always come
