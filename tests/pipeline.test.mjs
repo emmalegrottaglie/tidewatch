@@ -143,3 +143,30 @@ test('analysis gives the same scores with stand-in names as with real ones', asy
   assert.deepEqual(hidden.rankingScores, real.rankingScores);
   assert.equal(hidden.basis, real.basis);
 });
+
+test('a thin or stale read never replaces a saved copy', async () => {
+  const { worthReplacing } = await import('../scripts/reddit-snapshots.mjs');
+  const copy = (n, last) => ({ posts: Array.from({ length: n }, (_, i) => ({ createdAt: last - i * HOUR })) });
+  const saved = copy(1000, SUNDAY);
+  assert.ok(worthReplacing(saved, copy(950, SUNDAY + DAY)), 'an ordinary daily refresh');
+  assert.ok(!worthReplacing(saved, copy(0, SUNDAY)), 'the archive is back but the window is empty');
+  assert.ok(!worthReplacing(saved, copy(700, SUNDAY)), 'nothing newer was collected');
+  assert.ok(!worthReplacing(saved, copy(60, SUNDAY + 40 * DAY)), 'only a few days since it resumed');
+  assert.ok(worthReplacing(null, copy(5, SUNDAY)), 'a new subreddit has nothing to lose');
+  assert.ok(!worthReplacing(null, copy(0, SUNDAY)));
+});
+
+test('staleness compares halves of a copy with alternating days', async () => {
+  const { staleness } = await import('../scripts/check-staleness.mjs');
+  const start = SUNDAY - 56 * DAY, end = SUNDAY;
+  // Busy evenings throughout; in `moved`, the busy hours shift by 12 hours halfway.
+  const build = (shift) => {
+    const ts = [];
+    for (let t = start; t < end; t += HOUR) { const h = (t / HOUR + (shift && t >= (start + end) / 2 ? 12 : 0)) % 24; for (let i = 0; i < (h >= 18 ? 6 : 1); i++) ts.push(t + i * MINUTE); }
+    return { posts: [], activity: { timestamps: ts, intervals: [[start, end]] } };
+  };
+  const steady = staleness(build(false), 'UTC'), moved = staleness(build(true), 'UTC');
+  assert.ok(steady.day > 0.99 && steady.dayNoise > 0.99);
+  assert.ok(moved.day < 0 && moved.dayNoise > 0.99);
+  assert.equal(steady.daysApart, 28);
+});

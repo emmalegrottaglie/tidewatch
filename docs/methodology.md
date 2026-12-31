@@ -453,6 +453,18 @@ usual. Both sets of hours mostly reflected when popular regulars post.
   direct evidence for these communities.
 - **Seasons.** Time-of-day effects can shift with seasons and daylight saving changes in the
   audience's country.
+- **Frozen data.** Since the archive stopped on 17 December 2026 no newer data exists, and saved
+  copies are used however old they are. How fast active hours change was checked on 31 December 2026
+  by comparing the older and newer half of each copy, next to alternating days from the same period,
+  which show what sampling noise alone allows. For hour of the day, the halves correlated 0.81
+  (median) and the alternating days 0.84, with a median difference of -0.02, in the 62 of 68
+  subreddits with enough hours covered in both; the middles of the halves were 11 to 44 days apart
+  (median 22). For hour of the week the figures were 0.48 and 0.54 in 52 subreddits. So no change was
+  detected over two to six weeks, and a time of day is estimated much better than a particular day
+  and hour. Nothing longer was measured: the pages call results a rough guide from 90 days on, a
+  limit chosen by judgement. Reproduce with
+  `node scripts/check-staleness.mjs <data>/public/reddit --tz Europe/Madrid` on `origin/data` commit
+  `d8c6b84`, tagged `reddit-copies-2026-12-21` (68 snapshots read 20 to 21 December 2026).
 
 ## 7. Reproducibility
 

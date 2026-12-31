@@ -16,9 +16,24 @@ linked.
 | Hacker News | Algolia HN Search | Yes | 1,000 hits per query, so long windows are sliced. |
 | YouTube | Data API v3 | CORS yes (origin echoed) | Needs an API key. 10,000 quota units a day per Google Cloud project; a channel's uploads cost about 1 unit per 50 videos. A visitor's own key keeps quota per person. |
 
-Blocked from the browser: reddit.com JSON and RSS (403 "Blocked", no CORS headers), PullPush
-(429, asks automated clients to pay), Telegram channel previews (`t.me/s/…` has no CORS header),
+Blocked from the browser (November 2026): reddit.com JSON and RSS (403 "Blocked", no CORS headers),
+PullPush (429, asks automated clients to pay; see the December recheck below), Telegram channel previews (`t.me/s/…` has no CORS header),
 Threads, Instagram, TikTok, X and LinkedIn (no public unauthenticated API).
+
+### Reddit sources rechecked while Arctic Shift is down (31 December 2026)
+
+Arctic Shift has collected nothing since 17 December 2026 and its API answers with errors
+([issue 99](https://github.com/ArthurHeitmann/arctic_shift/issues/99)). No free source with newer
+posts for the listed subreddits was found, so the saved copies stay in use.
+
+| Source | What was checked | Result |
+| --- | --- | --- |
+| PullPush API | Live requests, r/transbbws and r/AskReddit | Answers (200), but nothing after 13 October 2026. All 100 r/transbbws posts sampled from 13 to 19 September had a score of 1, so it can't be used to score posts. |
+| Arctic Shift monthly files | Maintainer's comment of 18 December in issue 99 | November 2026 is the latest, older than the saved copies. |
+| Reddit Data API | [Responsible Builder Policy](https://support.reddithelp.com/hc/en-us/articles/42728983564564-Responsible-Builder-Policy), read directly | Needs explicit approval before any access. Secondary press ([PPC Land, 4 October 2026](https://ppc.land/reddit-to-halt-public-data-api-access-in-march-2027-as-14-000-apps-register/)) reports that public access ends in March 2027; Reddit's own announcement was not opened. |
+| Reddit RSS | Live requests, r/transbbws and r/photography | 404. The same article reports that RSS ended on 13 November 2026. |
+| GitHub, Hugging Face, archive.org | Searches for recently updated Reddit archives and datasets | Tools that read Arctic Shift or PullPush, and topic datasets. None found that covers these subreddits after 17 December; a search can't rule one out. |
+| Paid scrapers | Vendor price pages and listings (vendor claims) | About $0.50 to $4 per 1,000 posts. Not used: Reddit's policy forbids collecting its data without permission. |
 
 ## Running our own analysis (GitHub Actions)
 

@@ -58,6 +58,18 @@ export async function scrubSnapshots(dir) {
   return n;
 }
 
+/**
+ * Whether a new read should replace the saved copy. After an outage the archive can answer again
+ * with nothing new, or with only the few days since it resumed, and the read's window (28 to 90
+ * days back from now) then holds little or nothing. The saved copy can be the only one left, so it
+ * is replaced only by a read with newer posts and at least half as many of them.
+ */
+export function worthReplacing(saved, read) {
+  if (!saved?.posts?.length) return read.posts.length > 0;
+  const newest = (posts) => posts.reduce((t, p) => Math.max(t, p.createdAt), 0);
+  return newest(read.posts) > newest(saved.posts) && read.posts.length >= saved.posts.length / 2;
+}
+
 /** Which subreddits are due, oldest snapshot first so a short budget still rotates through all. */
 export function dueSubreddits(subs, index, now, maxAgeMs) {
   return subs
@@ -77,13 +89,18 @@ export async function updateRedditSnapshots(dataDir, { subs = null, maxAgeHours 
   const started = Date.now();
   const due = dueSubreddits(subs || await loadSubreddits(), index, started, maxAgeHours * 3600_000);
   log(`Reddit: ${due.length} subreddit(s) due`);
-  let ok = 0, failed = 0;
+  let ok = 0, kept = 0, failed = 0;
   for (const name of due) {
     if (Date.now() - started > budgetMinutes * 60_000) { log('Reddit: time budget used, the rest wait for the next run'); break; }
     try {
       const result = await SOURCES.reddit.fetch(name, { live: true });
       const fetchedAt = Date.now();
       const key = result.profile.name.replace(/^r\//, '').toLowerCase();
+      if (!worthReplacing(await readJSON(join(dir, `${key}.json`), null), result)) {
+        kept++;
+        log(`Reddit: ${result.profile.name} read only ${result.posts.length} posts or nothing new, keeping the saved copy`);
+        continue;
+      }
       await writeFile(join(dir, `${key}.json`), JSON.stringify({ version: 1, fetchedAt, ...result, posts: pseudonymizeAuthors(result.posts) }));
       index.subs[key] = { name: result.profile.name, fetchedAt, posts: result.posts.length };
       ok++;
@@ -96,19 +113,19 @@ export async function updateRedditSnapshots(dataDir, { subs = null, maxAgeHours 
   }
   index.generatedAt = Date.now();
   await writeFile(indexPath, JSON.stringify(index));
-  log(`Reddit: ${ok} updated, ${failed} failed`);
-  return { ok, failed };
+  log(`Reddit: ${ok} updated, ${kept} kept, ${failed} failed`);
+  return { ok, kept, failed };
 }
 
 if (isMain(import.meta.url)) {
   const dataDir = process.argv[2];
   if (!dataDir) { console.error('usage: node scripts/reddit-snapshots.mjs <data-dir>'); process.exit(2); }
   identifyRequests();
-  const { failed, ok } = await updateRedditSnapshots(dataDir, {
+  const { failed, ok, kept } = await updateRedditSnapshots(dataDir, {
     subs: argValue('--only', null)?.split(','),
     maxAgeHours: Number(argValue('--max-age-hours', 20)),
     budgetMinutes: Number(argValue('--budget-minutes', 45)),
   });
   // Fail the step only when nothing worked, so one bad subreddit doesn't block the other data.
-  if (failed && !ok) process.exit(1);
+  if (failed && !ok && !kept) process.exit(1);
 }
