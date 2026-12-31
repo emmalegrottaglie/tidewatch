@@ -123,6 +123,7 @@ posted matters more than when.
 
 ```sh
 node scripts/backtest-best-times.mjs site/data/reddit --metric upvotes --top 18
+node scripts/check-staleness.mjs site/data/reddit --tz Europe/Madrid   # do active hours change over weeks?
 node scripts/backtest-best-times.mjs site/data/reddit --subs dickgirls,gonewildtrans,smalldickgirls,sounding,tgooner,thicctranswomen,traaansbiansafterdark,transandchubby,transangel,transbbws,transgoonergirls,tspee,venustrans
 ```
 
@@ -213,11 +214,16 @@ in one run. A run has two steps:
 
    When the archive is down, the Reddit step fails without failing the run: the previous snapshots
    stay and the Bluesky update is still published. If the existing data couldn't be checked out
-   either, the run stops, so it can't publish an empty set.
+   either, the run stops, so it can't publish an empty set. When the archive answers again, a saved
+   copy is replaced only by a read with newer posts and at least half as many of them
+   (`worthReplacing`). Without that rule, an archive that came back with nothing new, or with a few
+   days of posts, would overwrite a full copy that can't be read again.
 
-   The analyzer and the planner load a snapshot when one exists and is under 30 days old, and
-   offer to read the subreddit live instead. The pipeline refreshes them daily, so older ones only
-   appear while the archive is down. A saved copy is scored as of when it was read, so posts that
+   The analyzer and the planner load a snapshot when one exists, however old it is, and offer to
+   read the subreddit live instead. The pipeline refreshes them daily while the archive works, and
+   the pages say when the data ends; from 90 days after the archive stopped, they call the results a
+   rough guide. Removing a subreddit from the list leaves its last copy in place, so delete that
+   file and its `index.json` entry from the data branch too. A saved copy is scored as of when it was read, so posts that
    were under two days old then stay out of the scores. Subreddits without a snapshot are read live
    once and kept in the browser (IndexedDB). Copies under 12 hours old open instantly, and older ones
    are used when a live read fails. Copies up to 7 days old are re-read in the background, one at a

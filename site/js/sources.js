@@ -229,17 +229,16 @@ async function postPageSpan(params, signal) {
 /**
  * Popular subreddits are precomputed every day by the data pipeline (scripts/reddit-snapshots.mjs)
  * and served from this site, which spares the archive and the visitor ~70 requests. Returns null
- * when there is no snapshot or it is more than 30 days old, and the caller reads live instead. The
- * pipeline refreshes them daily; the long limit is for when the archive is down, since the best
- * hours of a week change slowly and an older copy, shown with its date, beats an error.
+ * when there is no snapshot, and the caller reads live instead. The pipeline refreshes them daily
+ * while the archive works. There is no age limit: with the archive down these copies are the only
+ * data there is, and the pages show when they were read.
  */
-const SNAPSHOT_MAX_AGE = 30 * DAY;
 let snapshotIndex = null;
 async function redditSnapshot(name, signal) {
   try {
     snapshotIndex ??= fetch('data/reddit/index.json', { signal }).then((r) => (r.ok ? r.json() : { subs: {} }));
     const entry = (await snapshotIndex).subs?.[name.toLowerCase()];
-    if (!entry || Date.now() - entry.fetchedAt > SNAPSHOT_MAX_AGE) return null;
+    if (!entry) return null;
     const res = await fetch(`data/reddit/${name.toLowerCase()}.json`, { signal });
     return res.ok ? { ...skipArchiveGap(await res.json()), audience: true, snapshot: { fetchedAt: entry.fetchedAt, kind: 'daily' } } : null;
   } catch (e) {

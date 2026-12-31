@@ -62,17 +62,17 @@ test('a saved copy is scored as of when it was read', () => {
   assert.equal(benchmarkFrom(d).length, 1);
 });
 
-test('a saved copy is used for 30 days without asking the archive', async (t) => {
-  const now = Date.now(), asked = [];
-  const subs = { fresh: { fetchedAt: now - 20 * DAY }, old: { fetchedAt: now - 31 * DAY } };
+test('a saved copy is used however old it is, without asking the archive', async (t) => {
+  const asked = [];
+  const subs = { old: { fetchedAt: Date.now() - 400 * DAY } };
   t.mock.method(globalThis, 'fetch', async (url) => {
     asked.push(String(url));
     if (url === 'data/reddit/index.json') return Response.json({ subs });
     if (String(url).startsWith('data/reddit/')) return Response.json({ posts: [], fetchedAt: 1 });
     return Response.json({ data: null, error: 'Technical difficulties' }, { status: 400 });
   });
-  const copy = await SOURCES.reddit.fetch('fresh', {});
-  assert.equal(copy.snapshot.fetchedAt, subs.fresh.fetchedAt);
+  const copy = await SOURCES.reddit.fetch('old', {});
+  assert.equal(copy.snapshot.fetchedAt, subs.old.fetchedAt);
   assert.ok(!asked.some((u) => u.includes('arctic-shift')));
-  await assert.rejects(SOURCES.reddit.fetch('old', {}), SourceError);
+  await assert.rejects(SOURCES.reddit.fetch('unlisted', {}), SourceError);
 });
